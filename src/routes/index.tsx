@@ -1,23 +1,13 @@
 import { createFileRoute } from "@tanstack/react-router";
-
-// The home route ships no og:image, so serve-time hosting can inject the
-// project's social preview (explicit og:image or latest screenshot).
+import { Dashboard } from "@/components/mentoring/workspace";
+import { operationsOptions, meta, filterSearch } from "@/lib/operations";
 export const Route = createFileRoute("/")({
-  component: Index,
+  validateSearch: filterSearch,
+  loader: ({ context }) => context.queryClient.ensureQueryData(operationsOptions),
+  head: () => meta("لوحة التحكم"),
+  component: () => <Dashboard />,
+  errorComponent: () => (
+    <div className="route-error">تعذر تحميل البيانات. أعد تحميل الصفحة للمحاولة مجدداً.</div>
+  ),
+  notFoundComponent: () => <div>الصفحة غير موجودة</div>,
 });
-
-// IMPORTANT: Replace this placeholder. See ./README.md for routing conventions.
-function Index() {
-  return (
-    <div
-      className="flex min-h-screen items-center justify-center"
-      style={{ backgroundColor: "#fcfbf8" }}
-    >
-      <img
-        data-lovable-blank-page-placeholder="REMOVE_THIS"
-        src="https://cdn.gpteng.co/blank-app-v1.svg"
-        alt="Your app will live here!"
-      />
-    </div>
-  );
-}

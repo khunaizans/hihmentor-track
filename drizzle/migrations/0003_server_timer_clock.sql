@@ -1,0 +1,2 @@
+CREATE FUNCTION public.server_clock() RETURNS timestamptz LANGUAGE sql VOLATILE SECURITY INVOKER SET search_path=public AS $$ SELECT clock_timestamp() $$;
+REVOKE EXECUTE ON FUNCTION public.server_clock() FROM public,anon; GRANT EXECUTE ON FUNCTION public.server_clock() TO authenticated;

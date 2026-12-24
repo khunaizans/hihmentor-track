@@ -28,3 +28,9 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+# Architecture
+- Use TanStack Start file routes with shared operational views; route loaders hydrate React Query for consistent initial data.
+- Store mentoring operations in Lovable Cloud; update sessions through the atomic update_mentoring RPC to preserve history and concurrency rules.
+- Keep authorization in protected user_roles, with no extra profile table, to respect the owner's account-data choice.
+- Use ExcelJS for XLSX import/export and react-zoom-pan-pinch for the original floor plan, retaining normalized room coordinates.

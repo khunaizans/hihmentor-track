@@ -1,0 +1,4 @@
+CREATE FUNCTION public.validate_mentor_record() RETURNS trigger LANGUAGE plpgsql SET search_path=public AS $$ BEGIN IF btrim(NEW.name)='' THEN RAISE EXCEPTION 'اسم المرشد مطلوب'; END IF; IF TG_OP='INSERT' AND (NEW.status<>'available' OR cardinality(NEW.selected_participants)>0) THEN RAISE EXCEPTION 'يجب إضافة المرشد بحالة متاح وبدون مشاركين'; END IF; RETURN NEW; END $$;
+CREATE TRIGGER validate_mentor_record BEFORE INSERT OR UPDATE ON public.mentors FOR EACH ROW EXECUTE FUNCTION public.validate_mentor_record();
+CREATE FUNCTION public.validate_participant_record() RETURNS trigger LANGUAGE plpgsql SET search_path=public AS $$ BEGIN IF btrim(NEW.name)='' THEN RAISE EXCEPTION 'اسم المشارك مطلوب'; END IF; RETURN NEW; END $$;
+CREATE TRIGGER validate_participant_record BEFORE INSERT OR UPDATE ON public.participants FOR EACH ROW EXECUTE FUNCTION public.validate_participant_record();

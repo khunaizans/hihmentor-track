@@ -1,0 +1,34 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1798099658032,
+      "tag": "0000_mentoring_operations",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1798099941445,
+      "tag": "0001_protect_mentor_state",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798100020775,
+      "tag": "0002_validate_people_and_initial_status",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1798100193312,
+      "tag": "0003_server_timer_clock",
+      "breakpoints": true
+    }
+  ]
+}
