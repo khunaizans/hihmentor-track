@@ -1,5 +1,5 @@
 # Current tasks
-- [x] Simplify sidebar and dashboard; remove sign-in UI and requirements from retained pages.
-- [x] Enable direct operational access while retaining private account protections and session safeguards.
-- [x] Add ريان in room 7, available without participants, and verify dashboard statistics.
-- [x] Verify desktop/mobile pages, public controls and regression tests.
+- [ ] Add the public standalone organizer map and room panel without changing the administrator dashboard.
+- [ ] Connect searchable selections, automatic status saves, persistent timers and live synchronization.
+- [ ] Verify desktop/mobile behavior and mentoring regression tests.
+- [ ] Confirm whether team dropdowns select participant records or whole teams (awaiting user answer).

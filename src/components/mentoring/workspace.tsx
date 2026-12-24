@@ -838,7 +838,7 @@ function MentorCard({ mentor: m }: { mentor: Mentor }) {
     </section>
   );
 }
-const COORDS: Record<number, [number, number]> = {
+export const COORDS: Record<number, [number, number]> = {
   7: [13.4, 71],
   8: [17.8, 71],
   13: [27.8, 64.2],

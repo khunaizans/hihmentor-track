@@ -14,6 +14,7 @@ import { Route as HistoryRouteImport } from './routes/history'
 import { Route as ImportRouteImport } from './routes/import'
 import { Route as MapRouteImport } from './routes/map'
 import { Route as MentorsRouteImport } from './routes/mentors'
+import { Route as OrganizerRouteImport } from './routes/organizer'
 import { Route as ParticipantsRouteImport } from './routes/participants'
 import { Route as ReportsRouteImport } from './routes/reports'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
@@ -44,6 +45,11 @@ const MapRoute = MapRouteImport.update({
 const MentorsRoute = MentorsRouteImport.update({
   id: '/mentors',
   path: '/mentors',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const OrganizerRoute = OrganizerRouteImport.update({
+  id: '/organizer',
+  path: '/organizer',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ParticipantsRoute = ParticipantsRouteImport.update({
@@ -83,6 +89,7 @@ export interface FileRoutesByFullPath {
   '/import': typeof ImportRoute
   '/map': typeof MapRoute
   '/mentors': typeof MentorsRoute
+  '/organizer': typeof OrganizerRoute
   '/participants': typeof ParticipantsRoute
   '/reports': typeof ReportsRoute
   '/reset-password': typeof ResetPasswordRoute
@@ -96,6 +103,7 @@ export interface FileRoutesByTo {
   '/import': typeof ImportRoute
   '/map': typeof MapRoute
   '/mentors': typeof MentorsRoute
+  '/organizer': typeof OrganizerRoute
   '/participants': typeof ParticipantsRoute
   '/reports': typeof ReportsRoute
   '/reset-password': typeof ResetPasswordRoute
@@ -110,6 +118,7 @@ export interface FileRoutesById {
   '/import': typeof ImportRoute
   '/map': typeof MapRoute
   '/mentors': typeof MentorsRoute
+  '/organizer': typeof OrganizerRoute
   '/participants': typeof ParticipantsRoute
   '/reports': typeof ReportsRoute
   '/reset-password': typeof ResetPasswordRoute
@@ -125,6 +134,7 @@ export interface FileRouteTypes {
     | '/import'
     | '/map'
     | '/mentors'
+    | '/organizer'
     | '/participants'
     | '/reports'
     | '/reset-password'
@@ -138,6 +148,7 @@ export interface FileRouteTypes {
     | '/import'
     | '/map'
     | '/mentors'
+    | '/organizer'
     | '/participants'
     | '/reports'
     | '/reset-password'
@@ -151,6 +162,7 @@ export interface FileRouteTypes {
     | '/import'
     | '/map'
     | '/mentors'
+    | '/organizer'
     | '/participants'
     | '/reports'
     | '/reset-password'
@@ -165,6 +177,7 @@ export interface RootRouteChildren {
   ImportRoute: typeof ImportRoute
   MapRoute: typeof MapRoute
   MentorsRoute: typeof MentorsRoute
+  OrganizerRoute: typeof OrganizerRoute
   ParticipantsRoute: typeof ParticipantsRoute
   ReportsRoute: typeof ReportsRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
@@ -208,6 +221,13 @@ declare module '@tanstack/react-router' {
       path: '/mentors'
       fullPath: '/mentors'
       preLoaderRoute: typeof MentorsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/organizer': {
+      id: '/organizer'
+      path: '/organizer'
+      fullPath: '/organizer'
+      preLoaderRoute: typeof OrganizerRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/participants': {
@@ -261,6 +281,7 @@ const rootRouteChildren: RootRouteChildren = {
   ImportRoute: ImportRoute,
   MapRoute: MapRoute,
   MentorsRoute: MentorsRoute,
+  OrganizerRoute: OrganizerRoute,
   ParticipantsRoute: ParticipantsRoute,
   ReportsRoute: ReportsRoute,
   ResetPasswordRoute: ResetPasswordRoute,
