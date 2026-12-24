@@ -66,7 +66,7 @@ export function PeopleView({ kind }: { kind: "mentors" | "participants" }) {
           : "إدارة المشاركين وبيانات فرقهم ومتابعة رحلتهم في الإرشاد."
       }
     >
-      <AdminOnly>
+      <>
         <div className="rooms-toolbar">
           <SearchField
             value={q}
@@ -152,7 +152,7 @@ export function PeopleView({ kind }: { kind: "mentors" | "participants" }) {
             />
           )}
         </section>
-      </AdminOnly>
+      </>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent dir="rtl">
           <DialogTitle>
@@ -221,7 +221,7 @@ export function PeopleView({ kind }: { kind: "mentors" | "participants" }) {
           </form>
         </DialogContent>
       </Dialog>
-      {mentor && d.role === "admin" && (
+      {mentor && (
         <section className="panel mt-6">
           <div className="panel-heading">
             <h2>المتابعة المباشرة</h2>
@@ -260,7 +260,7 @@ export function HistoryView({ reports = false }: { reports?: boolean }) {
           : "سجل دائم لجميع الجلسات والمشاركين وأوقات الإرشاد."
       }
     >
-      <AdminOnly>
+      <>
         {reports && (
           <>
             <div className="secondary-stats">
@@ -408,7 +408,7 @@ export function HistoryView({ reports = false }: { reports?: boolean }) {
             )}
           </div>
         </section>
-      </AdminOnly>
+      </>
     </Workspace>
   );
 }
@@ -441,7 +441,7 @@ export function ImportView() {
       title="استيراد البيانات"
       description="أضف المرشدين والمشاركين من ملفات Excel مع التحقق من البيانات قبل استيرادها."
     >
-      <AdminOnly>
+      <>
         <div className="import-templates">
           {(["mentors", "participants"] as const).map((k) => (
             <section className="panel template-card" key={k}>
@@ -631,7 +631,7 @@ export function ImportView() {
             {summary}
           </div>
         )}
-      </AdminOnly>
+      </>
     </Workspace>
   );
 }

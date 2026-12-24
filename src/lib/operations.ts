@@ -36,13 +36,13 @@ export async function allRows<T>(
   for (;;) {
     const { data, error } = await supabase
       .from(table)
-      .select("*")
+      .select(table === "mentoring_sessions" ? "id,mentor_id,mentor_name,room_number,started_at,ended_at,duration_seconds" : "*")
       .order(table === "session_participants" ? "session_id" : "id")
       .order(table === "session_participants" ? "participant_id" : "id")
       .range(offset, offset + 499);
     if (error) throw error;
     if (!data?.length) break;
-    rows.push(...(data as T[]));
+    rows.push(...((data as unknown as Record<string, unknown>[]).map((row) => table === "mentoring_sessions" ? { ...row, organizer_id: "", organizer_email: "" } : row) as T[]));
     offset += data.length;
   }
   return rows;
@@ -50,27 +50,6 @@ export async function allRows<T>(
 export const operationsOptions = queryOptions({
   queryKey: ["operations"],
   queryFn: async () => {
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-    const base = {
-      user,
-      role: null as "admin" | "organizer" | null,
-      mentors: [] as Mentor[],
-      participants: [] as Participant[],
-      sessions: [] as Session[],
-      links: [] as Tables<"session_participants">[],
-      stats: emptyStats,
-    };
-    if (!user) return base;
-    const roleResult = await supabase
-      .from("user_roles")
-      .select("role")
-      .eq("user_id", user.id)
-      .maybeSingle();
-    if (roleResult.error) throw roleResult.error;
-    const role = roleResult.data?.role ?? null;
-    if (!role) return base;
     const [mentors, participants, sessions, links, stats] = await Promise.all([
       allRows<Mentor>("mentors"),
       allRows<Participant>("participants"),
@@ -80,8 +59,7 @@ export const operationsOptions = queryOptions({
     ]);
     if (stats.error) throw stats.error;
     return {
-      ...base,
-      role,
+      role: null as "admin" | "organizer" | null,
       mentors,
       participants,
       sessions,

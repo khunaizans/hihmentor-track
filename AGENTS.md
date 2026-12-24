@@ -32,5 +32,5 @@ use the editor.
 # Architecture
 - Use TanStack Start file routes with shared operational views; route loaders hydrate React Query for consistent initial data.
 - Store mentoring operations in Lovable Cloud; update sessions through the atomic update_mentoring RPC to preserve history and concurrency rules.
-- Keep authorization in protected user_roles, with no extra profile table, to respect the owner's account-data choice.
+- Operational pages use public RLS policies and column-limited session reads; keep account roles and organizer identity private, without a profile table.
 - Use ExcelJS for XLSX import/export and react-zoom-pan-pinch for the original floor plan, retaining normalized room coordinates.

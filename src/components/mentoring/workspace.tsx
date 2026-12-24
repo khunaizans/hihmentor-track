@@ -1,5 +1,5 @@
 import { useEffect, useState, createContext, useContext, type ReactNode } from "react";
-import { Link, useRouter, useNavigate, useSearch, useLocation } from "@tanstack/react-router";
+import { Link, useNavigate, useSearch, useLocation } from "@tanstack/react-router";
 import { useSuspenseQuery, useQueryClient } from "@tanstack/react-query";
 import {
   LayoutDashboard,
@@ -8,20 +8,14 @@ import {
   Users,
   GraduationCap,
   History,
-  Upload,
   ChartNoAxesCombined,
   ShieldCheck,
   Activity,
   ArrowUpLeft,
   Search,
-  Bell,
   ChevronLeft,
-  LogIn,
-  LogOut,
   Menu,
-  X,
   Download,
-  Plus,
   RefreshCw,
   Clock,
   Check,
@@ -48,10 +42,6 @@ export const NAV = [
   { to: "/map", label: "الخريطة التفاعلية", icon: Map },
   { to: "/mentors", label: "المرشدون", icon: GraduationCap },
   { to: "/participants", label: "المشاركون", icon: Users },
-  { to: "/history", label: "سجل الإرشاد", icon: History },
-  { to: "/import", label: "استيراد البيانات", icon: Upload },
-  { to: "/reports", label: "التقارير", icon: ChartNoAxesCombined },
-  { to: "/users", label: "إدارة المستخدمين", icon: ShieldCheck },
 ] as const;
 export function useFilters() {
   const search = useSearch({ strict: false });
@@ -173,60 +163,20 @@ export function Workspace({
   title: string;
   description: string;
 }) {
-  const data = useOperations();
   const qc = useQueryClient();
-  const [auth, setAuth] = useState(false);
   const [menu, setMenu] = useState(false);
   const [online, setOnline] = useState(false);
   const [clockOffset, setClockOffset] = useState(0);
   useEffect(() => {
-    if (!data.user) return;
     let cancelled = false;
     const before = Date.now();
     void supabase.rpc("server_clock").then(({ data: serverTime, error }) => {
       if (!cancelled && !error && serverTime)
         setClockOffset(Date.parse(serverTime) - (before + Date.now()) / 2);
     });
-    const channel = supabase
-      .channel(`role-${data.user.id}-${crypto.randomUUID()}`)
-      .on(
-        "postgres_changes",
-        {
-          event: "INSERT",
-          schema: "public",
-          table: "user_roles",
-          filter: `user_id=eq.${data.user.id}`,
-        },
-        () => void qc.invalidateQueries({ queryKey: ["operations"] }),
-      )
-      .on(
-        "postgres_changes",
-        {
-          event: "UPDATE",
-          schema: "public",
-          table: "user_roles",
-          filter: `user_id=eq.${data.user.id}`,
-        },
-        () => void qc.invalidateQueries({ queryKey: ["operations"] }),
-      )
-      .subscribe((status) => {
-        if (status === "SUBSCRIBED") void qc.invalidateQueries({ queryKey: ["operations"] });
-      });
-    return () => {
-      cancelled = true;
-      void supabase.removeChannel(channel);
-    };
-  }, [data.user?.id, qc]);
+    return () => { cancelled = true; };
+  }, []);
   useEffect(() => {
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange(() => {
-      void qc.invalidateQueries({ queryKey: ["operations"] });
-    });
-    return () => subscription.unsubscribe();
-  }, [qc]);
-  useEffect(() => {
-    if (!data.role) return;
     let timeout: ReturnType<typeof setTimeout>;
     const refresh = () => {
       clearTimeout(timeout);
@@ -256,9 +206,8 @@ export function Workspace({
       clearTimeout(timeout);
       void supabase.removeChannel(channel);
     };
-  }, [data.role, qc]);
-  const nav =
-    data.role === "organizer" ? NAV.filter((n) => n.to === "/rooms" || n.to === "/map") : NAV;
+  }, [qc]);
+  const nav = NAV;
   return (
     <ClockOffset.Provider value={clockOffset}>
       <div className="app-shell" dir="rtl">
@@ -289,39 +238,6 @@ export function Workspace({
               </Link>
             ))}
           </nav>
-          <div className="sidebar-help">
-            <span className="help-icon">
-              <ShieldCheck size={23} />
-            </span>
-            <strong>إرشاد يصنع الأثر</strong>
-            <p>
-              كل جلسة إرشاد.. خطوة أقرب
-              <br />
-              إلى ابتكار يغيّر الحياة.
-            </p>
-            <Link to="/map">
-              استكشف القاعات <ArrowUpLeft size={15} />
-            </Link>
-          </div>
-          <div className="account">
-            <span className="avatar">{data.role === "admin" ? "م" : "ن"}</span>
-            <span>
-              <strong>
-                {data.role === "admin"
-                  ? "المسؤول"
-                  : data.role === "organizer"
-                    ? "المنظم"
-                    : "مساحة المتابعة"}
-              </strong>
-              <small>{data.user ? "حساب مسجل" : "لم يتم تسجيل الدخول"}</small>
-            </span>
-            <button
-              aria-label={data.user ? "تسجيل الخروج" : "تسجيل الدخول"}
-              onClick={() => (data.user ? void supabase.auth.signOut() : setAuth(true))}
-            >
-              {data.user ? <LogOut size={17} /> : <LogIn size={17} />}
-            </button>
-          </div>
         </aside>
         <div className="main-column">
           <header className="topbar">
@@ -344,14 +260,6 @@ export function Workspace({
               >
                 <RefreshCw size={18} />
               </button>
-              <span className="top-divider" />
-              {!data.user ? (
-                <button className="login-link" onClick={() => setAuth(true)}>
-                  تسجيل الدخول <LogIn size={17} />
-                </button>
-              ) : (
-                <span className="avatar small">{data.role === "admin" ? "م" : "ن"}</span>
-              )}
             </div>
           </header>
           <main>
@@ -368,11 +276,6 @@ export function Workspace({
                 <span>متابعة لحظية للعمليات</span>
               </div>
             </div>
-            {data.user && !data.role && (
-              <div className="notice">
-                حسابك مسجل. بانتظار منح صلاحية المنظم أو المسؤول للوصول إلى بيانات الإرشاد.
-              </div>
-            )}
             {children}
             <footer>
               <span>منصة الإرشاد · هاكاثون الابتكار الصحي</span>
@@ -382,141 +285,16 @@ export function Workspace({
             </footer>
           </main>
         </div>
-        <AuthDialog open={auth} onOpenChange={setAuth} />
       </div>
     </ClockOffset.Provider>
-  );
-}
-function AuthDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (v: boolean) => void }) {
-  const [mode, setMode] = useState<"login" | "signup" | "forgot">("login");
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState("");
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent dir="rtl">
-        <DialogTitle>
-          {mode === "login"
-            ? "تسجيل الدخول"
-            : mode === "signup"
-              ? "إنشاء حساب"
-              : "استعادة كلمة المرور"}
-        </DialogTitle>
-        <DialogDescription>وصول آمن لإدارة الإرشاد. تُمنح الصلاحيات من المسؤول.</DialogDescription>
-        <form
-          className="form-stack"
-          onSubmit={async (e) => {
-            e.preventDefault();
-            setBusy(true);
-            setMessage("");
-            try {
-              if (mode === "login") {
-                const { error } = await supabase.auth.signInWithPassword({ email, password });
-                if (error) throw error;
-                onOpenChange(false);
-              } else if (mode === "signup") {
-                const { error } = await supabase.auth.signUp({
-                  email,
-                  password,
-                  options: { emailRedirectTo: window.location.origin },
-                });
-                if (error) throw error;
-                setMessage("تحقق من بريدك الإلكتروني لتأكيد الحساب.");
-              } else {
-                const { error } = await supabase.auth.resetPasswordForEmail(email, {
-                  redirectTo: window.location.origin + "/reset-password",
-                });
-                if (error) throw error;
-                setMessage("تم إرسال رابط استعادة كلمة المرور.");
-              }
-            } catch {
-              setMessage("تعذر إكمال الطلب. تحقق من بياناتك وحاول مرة أخرى.");
-            } finally {
-              setBusy(false);
-            }
-          }}
-        >
-          <label>
-            البريد الإلكتروني
-            <input
-              type="email"
-              required
-              dir="ltr"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-            />
-          </label>
-          {mode !== "forgot" && (
-            <label>
-              كلمة المرور
-              <input
-                type="password"
-                required
-                minLength={8}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-              />
-            </label>
-          )}
-          {message && <p role="status">{message}</p>}
-          <button className="btn-primary" disabled={busy}>
-            {busy
-              ? "جارٍ الإرسال..."
-              : mode === "login"
-                ? "تسجيل الدخول"
-                : mode === "signup"
-                  ? "إنشاء حساب"
-                  : "إرسال الرابط"}
-          </button>
-          <div className="form-links">
-            <button type="button" onClick={() => setMode(mode === "signup" ? "login" : "signup")}>
-              {mode === "signup" ? "لدي حساب" : "إنشاء حساب جديد"}
-            </button>
-            <button type="button" onClick={() => setMode(mode === "forgot" ? "login" : "forgot")}>
-              {mode === "forgot" ? "تسجيل الدخول" : "نسيت كلمة المرور؟"}
-            </button>
-          </div>
-        </form>
-      </DialogContent>
-    </Dialog>
   );
 }
 export function Dashboard() {
   const d = useOperations();
   const s = d.stats;
   const now = useNow();
-  if (d.role === "organizer") return <RoomsView />;
   return (
     <Workspace title="لوحة التحكم" description="نظرة شاملة على سير جلسات الإرشاد، لحظة بلحظة.">
-      <div className="welcome-banner">
-        <div>
-          <span className="banner-label">
-            <span /> مساحة واحدة، أثر أكبر
-          </span>
-          <h2>كل فكرة عظيمة تستحق مرشداً.</h2>
-          <p>تابع المرشدين، نظّم الجلسات، واصنع تجربة إرشاد مؤثرة.</p>
-          <Link to="/rooms">
-            إدارة القاعات <ArrowUpLeft size={17} />
-          </Link>
-        </div>
-        <div className="banner-art" aria-hidden="true">
-          <div className="orbit o1" />
-          <div className="orbit o2" />
-          <div className="orbit o3" />
-          <div className="art-center">
-            <GraduationCap size={50} />
-          </div>
-          <div className="floating f1">
-            <Users size={22} />
-          </div>
-          <div className="floating f2">
-            <Activity size={22} />
-          </div>
-          <span className="star star1">✦</span>
-          <span className="star star2">✦</span>
-        </div>
-      </div>
       <div className="section-title">
         <h2>نظرة عامة</h2>
         <span>
@@ -802,11 +580,7 @@ export function MentorTracking({ compact = false }: { compact?: boolean }) {
           <EmptyState
             icon={GraduationCap}
             title="لا يوجد مرشدون لعرضهم"
-            description={
-              d.role
-                ? "أضف المرشدين أو استورد بياناتهم للبدء بمتابعة جلسات الإرشاد."
-                : "سجّل الدخول بحساب مصرح له لعرض بيانات المرشدين."
-            }
+            description="أضف المرشدين للبدء بمتابعة جلسات الإرشاد."
           />
         )}
       </div>
@@ -905,11 +679,7 @@ export function RoomView({ room }: { room: number }) {
             <EmptyState
               icon={GraduationCap}
               title="لا يوجد مرشدون في هذه القاعة"
-              description={
-                d.role
-                  ? "يمكن للمسؤول إسناد المرشدين إلى القاعة من صفحة المرشدين."
-                  : "سجّل الدخول لعرض المرشدين المسندين إلى هذه القاعة."
-              }
+              description="يمكن إسناد المرشدين إلى القاعة من صفحة المرشدين."
             />
           </section>
         )}
