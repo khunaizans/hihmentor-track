@@ -1679,3 +1679,79 @@ footer i {
     max-width: 100%;
   }
 }
+
+/* Standalone organizer surface: never changes dashboard layout. */
+.organizer-page {
+  max-width: 1440px;
+  min-height: 100vh;
+  margin: 0 auto;
+  padding: 28px;
+}
+.organizer-heading, .organizer-room-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 22px;
+}
+.organizer-heading h1 { font-size: 26px; }
+.organizer-heading p, .organizer-map-help { color: var(--muted-foreground); font-size: 13px; margin-top: 8px; }
+.organizer-connection { display: flex; align-items: center; gap: 6px; color: var(--muted-foreground); font-size: 12px; flex-shrink: 0; }
+.organizer-map { overflow: hidden; }
+.organizer-map .floor-plan img { aspect-ratio: auto 16 / 9; }
+.organizer-map-help { margin: 15px 0 0; }
+.organizer-room { padding: 22px; }
+.organizer-room-heading h2 { font-size: 20px; }
+.organizer-mentor {
+  display: grid;
+  grid-template-columns: minmax(110px, 1fr) minmax(0, 3fr) auto auto;
+  align-items: center;
+  column-gap: 18px;
+  row-gap: 9px;
+  padding: 22px 0;
+  border-top: 1px solid var(--border);
+}
+.organizer-identity { display: flex; align-items: center; gap: 9px; min-width: 0; }
+.organizer-identity h3 { font-size: 15px; overflow-wrap: anywhere; }
+.organizer-identity .initial { flex-shrink: 0; }
+.organizer-teams { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; min-width: 0; }
+.organizer-teams .participant-picker { min-width: 0; min-height: 44px; width: 100%; gap: 6px; }
+.organizer-teams .participant-picker span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.organizer-teams .participant-picker svg { flex-shrink: 0; }
+.organizer-statuses { display: flex; gap: 4px; flex-wrap: wrap; }
+.organizer-status { padding: 9px 10px; min-height: 44px; border: 1px solid var(--border); border-radius: 7px; font-size: 11px; white-space: nowrap; }
+.organizer-status[aria-pressed="true"] { background: var(--accent); color: var(--primary); border-color: var(--primary); opacity: 1; }
+.organizer-status.busy[aria-pressed="true"] { color: var(--warning); border-color: var(--warning); }
+.organizer-status.completed[aria-pressed="true"] { color: var(--success); border-color: var(--success); }
+.organizer-timer { display: flex; align-items: center; gap: 7px; color: var(--primary); }
+.organizer-timer .timer { font-size: 18px; }
+.organizer-save { grid-column: 2 / -1; font-size: 11px; color: var(--muted-foreground); }
+.organizer-save.save-error { color: var(--destructive); }
+.organizer-empty { text-align: center; padding: 50px 15px; color: var(--muted-foreground); }
+.organizer-team-popover { padding: 4px; width: min(340px, calc(100vw - 28px)); }
+.organizer-page button:disabled { cursor: not-allowed; }
+.organizer-page a:focus-visible, .organizer-page button:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }
+@media (max-width: 1100px) {
+  .organizer-mentor { grid-template-columns: minmax(120px, 1fr) minmax(0, 3fr); }
+  .organizer-statuses { grid-column: 2; }
+  .organizer-timer { grid-column: 1; grid-row: 2; }
+}
+@media (max-width: 760px) {
+  .organizer-page { padding: 18px 12px; }
+  .organizer-heading { margin-bottom: 18px; }
+  .organizer-heading h1 { font-size: 23px; }
+  .organizer-heading p { font-size: 11px; }
+  .organizer-connection { font-size: 10px; }
+  .organizer-room { padding: 14px; }
+  .organizer-room-heading { gap: 8px; }
+  .organizer-room-heading h2 { font-size: 18px; }
+  .organizer-room-heading .btn-outline { font-size: 11px; min-height: 44px; }
+  .organizer-mentor { grid-template-columns: minmax(0, 1fr) auto; gap: 14px; padding: 18px 0; }
+  .organizer-teams { grid-column: 1 / -1; grid-template-columns: 1fr; }
+  .organizer-timer { grid-column: 2; grid-row: 1; }
+  .organizer-statuses, .organizer-save { grid-column: 1 / -1; }
+  .organizer-status { flex: 1; }
+  .organizer-map { padding: 10px; }
+  .organizer-map .map-hotspot { min-width: 25px; min-height: 25px; font-size: 10px; border-radius: 5px; }
+  .organizer-map-help { font-size: 10px; }
+}

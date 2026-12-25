@@ -40,8 +40,8 @@ function TeamPicker({ value, selected, participants, label, disabled, onChange }
   </Popover>;
 }
 
-function OrganizerMentor({ mentor, participants, sessions, now }: {
-  mentor: Mentor; participants: Participant[]; sessions: Session[]; now: number;
+function OrganizerMentor({ mentor, participants, sessions, now, ready }: {
+  mentor: Mentor; participants: Participant[]; sessions: Session[]; now: number; ready: boolean;
 }) {
   const qc = useQueryClient();
   const lock = useRef(false);
@@ -69,7 +69,7 @@ function OrganizerMentor({ mentor, participants, sessions, now }: {
     <div className="organizer-identity"><span className="initial">{mentor.name.slice(0, 1)}</span><h3>{mentor.name}</h3></div>
     <div className="organizer-teams">
       {[0, 1, 2].map((i) => <TeamPicker key={i} label={`الفريق ${i + 1}`} value={mentor.selected_participants[i] ?? ""}
-        selected={mentor.selected_participants} participants={participants} disabled={mutation.isPending || mentor.status !== "available"}
+        selected={mentor.selected_participants} participants={participants} disabled={!ready || mutation.isPending || mentor.status !== "available"}
         onChange={(value) => {
           const next = [mentor.selected_participants[0] ?? "", mentor.selected_participants[1] ?? "", mentor.selected_participants[2] ?? ""];
           next[i] = value;
@@ -79,7 +79,7 @@ function OrganizerMentor({ mentor, participants, sessions, now }: {
     <div className="organizer-statuses" role="group" aria-label="حالة الإرشاد">
       {(["available", "busy", "completed"] as const).map((status) => <button key={status}
         className={`organizer-status ${status}`} aria-pressed={mentor.status === status}
-        disabled={mutation.isPending || mentor.status === status || (status === "completed" && mentor.status !== "busy")}
+        disabled={!ready || mutation.isPending || mentor.status === status || (status === "completed" && mentor.status !== "busy")}
         onClick={() => save(status)}>{ORGANIZER_STATUSES[status]}</button>)}
     </div>
     <div className="organizer-timer"><Clock size={16} /><output className="timer" aria-label="مدة الإرشاد">
@@ -133,7 +133,7 @@ export function OrganizerPage() {
     </header>
     {room ? <section className="panel organizer-room" aria-label={`القاعة ${room}`}>
       <div className="organizer-room-heading"><h2>القاعة <b dir="ltr">{room}</b></h2><Link className="btn-outline" to="/organizer" search={{}}><Map size={16} />العودة إلى الخريطة</Link></div>
-      {mentors.length ? mentors.map((mentor) => <OrganizerMentor key={mentor.id} mentor={mentor} participants={data.participants} sessions={data.sessions} now={now} />)
+      {mentors.length ? mentors.map((mentor) => <OrganizerMentor key={mentor.id} mentor={mentor} participants={data.participants} sessions={data.sessions} now={now} ready={ready} />)
         : <p className="organizer-empty">لا يوجد مرشدون في هذه القاعة</p>}
     </section> : <section className="panel map-panel organizer-map" aria-label="الخريطة التفاعلية">
       <TransformWrapper minScale={1} maxScale={4} wheel={{ step: 0.05 }} doubleClick={{ disabled: true }} panning={{ excluded: ["a", "button"] }}>
