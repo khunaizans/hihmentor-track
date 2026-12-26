@@ -2,13 +2,11 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useSearch } from "@tanstack/react-router";
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { Check, ChevronsUpDown, Clock, Map, Wifi, WifiOff } from "lucide-react";
-import { TransformWrapper, TransformComponent } from "react-zoom-pan-pinch";
 import { supabase } from "@/integrations/supabase/client";
-import { COORDS } from "./workspace";
-import { ROOM_NUMBERS, timer, validRoom, type Status } from "@/lib/mentoring";
+import { FloorPlanMap, StatusBadge } from "./workspace";
+import { timer, validRoom, type Status } from "@/lib/mentoring";
 import { organizerOptions, ORGANIZER_STATUSES, saveOrganizerMentor, teamLabel } from "@/lib/organizer";
 import type { Mentor, Participant, Session } from "@/lib/operations";
-import floorPlan from "@/assets/floor-plan.asset.json";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Command, CommandInput, CommandList, CommandEmpty, CommandItem } from "@/components/ui/command";
 
@@ -66,7 +64,7 @@ function OrganizerMentor({ mentor, participants, sessions, now, ready }: {
   };
   const session = sessions.filter((s) => s.mentor_id === mentor.id).sort((a, b) => b.started_at.localeCompare(a.started_at))[0];
   return <article className="organizer-mentor" aria-label={`المرشد ${mentor.name}`}>
-    <div className="organizer-identity"><span className="initial">{mentor.name.slice(0, 1)}</span><h3>{mentor.name}</h3></div>
+    <div className="organizer-identity"><span className="initial">{mentor.name.slice(0, 1)}</span><div><h3>{mentor.name}</h3><StatusBadge status={mentor.status} /></div></div>
     <div className="organizer-teams">
       {[0, 1, 2].map((i) => <TeamPicker key={i} label={`الفريق ${i + 1}`} value={mentor.selected_participants[i] ?? ""}
         selected={mentor.selected_participants} participants={participants} disabled={!ready || mutation.isPending || mentor.status !== "available"}
@@ -135,26 +133,6 @@ export function OrganizerPage() {
       <div className="organizer-room-heading"><h2>القاعة <b dir="ltr">{room}</b></h2><Link className="btn-outline" to="/organizer" search={{}}><Map size={16} />العودة إلى الخريطة</Link></div>
       {mentors.length ? mentors.map((mentor) => <OrganizerMentor key={mentor.id} mentor={mentor} participants={data.participants} sessions={data.sessions} now={now} ready={ready} />)
         : <p className="organizer-empty">لا يوجد مرشدون في هذه القاعة</p>}
-    </section> : <section className="panel map-panel organizer-map" aria-label="الخريطة التفاعلية">
-      <TransformWrapper minScale={1} maxScale={4} wheel={{ step: 0.05 }} doubleClick={{ disabled: true }} panning={{ excluded: ["a", "button"] }}>
-        {({ zoomIn, zoomOut, resetTransform }) => <>
-          <div className="map-tools"><button className="btn-outline" aria-label="تكبير الخريطة" disabled={!ready} onClick={() => zoomIn()}>+</button>
-            <button className="btn-outline" aria-label="تصغير الخريطة" onClick={() => zoomOut()}>−</button>
-            <button className="btn-outline" onClick={() => resetTransform()}>إعادة العرض</button></div>
-          <TransformComponent wrapperStyle={{ width: "100%" }} contentStyle={{ width: "100%" }}>
-            <div className="floor-plan"><img src={floorPlan.url} alt="مخطط قاعات هاكاثون الابتكار الصحي، الدور الأرضي" fetchPriority="high" />
-              {ROOM_NUMBERS.map((number) => {
-                const coords = COORDS[number];
-                if (!coords) return null;
-                return <Link key={number} to="/organizer" search={{ room: String(number) }}
-                  className={`map-hotspot ${data.mentors.some((m) => m.active && m.room_number === number && m.status === "busy") ? "occupied" : ""}`}
-                  style={{ left: `${coords[0]}%`, top: `${coords[1]}%` }} aria-label={`القاعة ${number}`}>{number}</Link>;
-              })}
-            </div>
-          </TransformComponent>
-        </>}
-      </TransformWrapper>
-      <p className="organizer-map-help">اضغط على رقم القاعة · اسحب للتنقل واستخدم إصبعين للتكبير</p>
-    </section>}
+    </section> : <FloorPlanMap mentors={data.mentors} organizer />}
   </main>;
 }

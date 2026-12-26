@@ -344,7 +344,7 @@ export function Dashboard() {
           </div>
         ))}
       </div>
-      <div className="dashboard-charts">
+      <div className="dashboard-charts" style={{ gridTemplateColumns: "1fr", marginBottom: 18 }}>
         <section className="panel status-panel">
           <div className="panel-heading">
             <div>
@@ -381,65 +381,6 @@ export function Dashboard() {
             <strong>{s.mentors ? Math.round((s.busy / s.mentors) * 100) : 0}%</strong>
           </div>
         </section>
-        <section className="panel room-chart">
-          <div className="panel-heading">
-            <div>
-              <h2>جلسات الإرشاد حسب القاعة</h2>
-              <p>عدد الجلسات في جميع القاعات</p>
-            </div>
-            <Link to="/reports">
-              عرض التقارير <ChevronLeft size={14} />
-            </Link>
-          </div>
-          <div className="bar-chart">
-            <div className="chart-axis">
-              <span>{Math.max(5, ...s.per_room.map((r) => r.sessions))}</span>
-              <span>4</span>
-              <span>3</span>
-              <span>2</span>
-              <span>1</span>
-              <span>0</span>
-            </div>
-            <div className="chart-bars">
-              {ROOM_NUMBERS.map((number) => {
-                const count = s.per_room.find((r) => r.number === number)?.sessions ?? 0;
-                return (
-                  <Link
-                    key={number}
-                    to="/rooms/$room"
-                    params={{ room: String(number) }}
-                    className="chart-bar"
-                  >
-                    <div className="bar-track">
-                      <div
-                        style={{
-                          height: `${count ? Math.max(3, (count / Math.max(5, ...s.per_room.map((r) => r.sessions))) * 100) : 0}%`,
-                        }}
-                      />
-                    </div>
-                    <span>{number}</span>
-                  </Link>
-                );
-              })}
-            </div>
-          </div>
-          <div className="chart-caption">
-            <i /> جلسات الإرشاد <span>{s.sessions} جلسة إجمالاً</span>
-          </div>
-        </section>
-      </div>
-      <div className="secondary-stats">
-        {[
-          ["إجمالي المشاركين", s.participants],
-          ["مشاركون حصلوا على الإرشاد", s.mentored],
-          ["إجمالي جلسات الإرشاد", s.sessions],
-          ["متوسط مدة الجلسة", `${Math.round(s.average / 60)} دقيقة`],
-        ].map(([label, value]) => (
-          <div key={label}>
-            <span>{label}</span>
-            <strong>{value}</strong>
-          </div>
-        ))}
       </div>
       <section className="panel">
         <div className="panel-heading">
@@ -859,6 +800,84 @@ export const COORDS: Record<number, [number, number]> = {
   86: [66.3, 64.4],
   87: [62.5, 64.4],
 };
+export function FloorPlanMap({
+  mentors: all,
+  organizer = false,
+}: {
+  mentors: Mentor[];
+  organizer?: boolean;
+}) {
+  return (
+    <section
+      className={`panel map-panel ${organizer ? "organizer-map" : ""}`}
+      aria-label="الخريطة التفاعلية"
+    >
+      <TransformWrapper
+        minScale={1}
+        maxScale={4}
+        wheel={{ step: 0.05 }}
+        doubleClick={{ disabled: true }}
+        {...(organizer ? { panning: { excluded: ["a", "button"] } } : {})}
+      >
+        {({ zoomIn, zoomOut, resetTransform }) => (
+          <>
+            <div className="map-tools">
+              <button className="btn-outline" aria-label="تكبير الخريطة" onClick={() => zoomIn()}>
+                +
+              </button>
+              <button className="btn-outline" aria-label="تصغير الخريطة" onClick={() => zoomOut()}>
+                −
+              </button>
+              <button className="btn-outline" onClick={() => resetTransform()}>
+                إعادة العرض
+              </button>
+            </div>
+            <TransformComponent wrapperStyle={{ width: "100%" }} contentStyle={{ width: "100%" }}>
+              <div className="floor-plan">
+                <img
+                  src={floorPlan.url}
+                  alt="مخطط قاعات هاكاثون الابتكار الصحي، الدور الأرضي"
+                  fetchPriority="high"
+                />
+                {ROOM_NUMBERS.map((r) => {
+                  const c = COORDS[r];
+                  if (!c) return null;
+                  const mentors = all.filter((m) => m.active && m.room_number === r);
+                  const common = {
+                    className: `map-hotspot ${mentors.some((m) => m.status === "busy") ? "occupied" : ""}`,
+                    style: { left: `${c[0]}%`, top: `${c[1]}%` },
+                    "aria-label": `القاعة ${r}: ${mentors.length} مرشد، ${mentors.filter((m) => m.status === "available").length} متاح، ${mentors.filter((m) => m.status === "busy").length} مشغول، ${mentors.filter((m) => m.status === "completed").length} انتهى`,
+                    title: `القاعة ${r} · ${mentors.length} مرشد`,
+                  };
+                  return organizer ? (
+                    <Link key={r} to="/organizer" search={{ room: String(r) }} {...common}>
+                      {r}
+                      <i />
+                    </Link>
+                  ) : (
+                    <Link key={r} to="/rooms/$room" params={{ room: String(r) }} {...common}>
+                      {r}
+                      <i />
+                    </Link>
+                  );
+                })}
+              </div>
+            </TransformComponent>
+          </>
+        )}
+      </TransformWrapper>
+      <div className="map-legend">
+        <span>
+          <i className="live-dot" /> قاعة متاحة
+        </span>
+        <span className="busy-text">
+          <i /> جلسة جارية
+        </span>
+        <span>19 قاعة إرشاد · المخطط الأصلي</span>
+      </div>
+    </section>
+  );
+}
 export function MapView() {
   const d = useOperations();
   return (
@@ -866,71 +885,7 @@ export function MapView() {
       title="الخريطة التفاعلية"
       description="اضغط على رقم القاعة لعرض المرشدين. يمكنك التكبير والسحب لاستكشاف الموقع."
     >
-      <section className="panel map-panel">
-        <TransformWrapper
-          minScale={1}
-          maxScale={4}
-          wheel={{ step: 0.05 }}
-          doubleClick={{ disabled: true }}
-        >
-          {({ zoomIn, zoomOut, resetTransform }) => (
-            <>
-              <div className="map-tools">
-                <button className="btn-outline" aria-label="تكبير الخريطة" onClick={() => zoomIn()}>
-                  +
-                </button>
-                <button
-                  className="btn-outline"
-                  aria-label="تصغير الخريطة"
-                  onClick={() => zoomOut()}
-                >
-                  −
-                </button>
-                <button className="btn-outline" onClick={() => resetTransform()}>
-                  إعادة العرض
-                </button>
-              </div>
-              <TransformComponent wrapperStyle={{ width: "100%" }} contentStyle={{ width: "100%" }}>
-                <div className="floor-plan">
-                  <img
-                    src={floorPlan.url}
-                    alt="مخطط قاعات هاكاثون الابتكار الصحي، الدور الأرضي"
-                    fetchPriority="high"
-                  />
-                  {ROOM_NUMBERS.map((r) => {
-                    const c = COORDS[r];
-                    if (!c) return null;
-                    const mentors = d.mentors.filter((m) => m.active && m.room_number === r);
-                    return (
-                      <Link
-                        key={r}
-                        to="/rooms/$room"
-                        params={{ room: String(r) }}
-                        className={`map-hotspot ${mentors.some((m) => m.status === "busy") ? "occupied" : ""}`}
-                        style={{ left: `${c[0]}%`, top: `${c[1]}%` }}
-                        aria-label={`القاعة ${r}: ${mentors.length} مرشد، ${mentors.filter((m) => m.status === "available").length} متاح، ${mentors.filter((m) => m.status === "busy").length} مشغول، ${mentors.filter((m) => m.status === "completed").length} انتهى`}
-                        title={`القاعة ${r} · ${mentors.length} مرشد`}
-                      >
-                        {r}
-                        <i />
-                      </Link>
-                    );
-                  })}
-                </div>
-              </TransformComponent>
-            </>
-          )}
-        </TransformWrapper>
-        <div className="map-legend">
-          <span>
-            <i className="live-dot" /> قاعة متاحة
-          </span>
-          <span className="busy-text">
-            <i /> جلسة جارية
-          </span>
-          <span>19 قاعة إرشاد · المخطط الأصلي</span>
-        </div>
-      </section>
+      <FloorPlanMap mentors={d.mentors} />
       <div className="notice">
         اسحب للتنقل واستخدم إصبعين للتكبير على الهاتف. يعرض كل رقم القاعة المرتبطة به.
       </div>
