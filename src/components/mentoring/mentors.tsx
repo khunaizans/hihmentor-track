@@ -2,22 +2,31 @@ import type { ReactNode } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { GraduationCap } from "lucide-react";
 import { toast } from "sonner";
-import { saveAssignmentDone } from "@/lib/organizer";
-import { operationsOptions, type Assignment, type Mentor } from "@/lib/operations";
+import { saveAssignmentDone, saveTeamMentor } from "@/lib/organizer";
+import { MENTOR_STEP_LABELS } from "@/lib/mentoring";
+import { operationsOptions, type Assignment, type Mentor, type Participant, type TeamMentor } from "@/lib/operations";
 import { EmptyState } from "./workspace";
 
 export function MentorCards({
   mentors,
   assignments,
+  participants,
+  progress,
   actions,
 }: {
+  participants: Participant[];
+  progress: TeamMentor[];
   mentors: Mentor[];
   assignments: Assignment[];
   actions: (mentor: Mentor) => ReactNode;
 }) {
   const qc = useQueryClient();
   const toggle = useMutation({
-    mutationFn: ({ id, done }: { id: string; done: boolean }) => saveAssignmentDone(id, done),
+    // The organizer's "أنهى مع الفريق" box and this one are the same value.
+    mutationFn: async ({ id, done, teamId, mentorId }: { id: string; done: boolean; teamId?: string; mentorId: string }) => {
+      await saveAssignmentDone(id, done);
+      if (teamId) await saveTeamMentor(teamId, mentorId, { done });
+    },
     onMutate: ({ id, done }) => {
       qc.setQueryData(operationsOptions.queryKey, (old) =>
         old && {
@@ -29,6 +38,7 @@ export function MentorCards({
     onError: (error) => toast.error(error.message),
     onSettled: () => qc.invalidateQueries({ queryKey: ["operations"] }),
   });
+  const teamByCode = new Map(participants.filter((p) => p.active && p.team_number).map((p) => [p.team_number, p]));
   const byMentor = new Map<string, Assignment[]>();
   for (const a of assignments) byMentor.set(a.mentor_id, [...(byMentor.get(a.mentor_id) ?? []), a]);
   if (!mentors.length)
@@ -45,7 +55,7 @@ export function MentorCards({
     <div className="mentor-grid">
       {mentors.map((m) => {
         const teams = (byMentor.get(m.id) ?? []).sort((a, b) => a.slot - b.slot);
-        const done = teams.filter((t) => t.done).length;
+        const done = teams.filter((t) => t.done || progress.some((r) => r.done && r.mentor_id === m.id && r.participant_id === teamByCode.get(t.team_code)?.id)).length;
         return (
           <article key={m.id} className={`mentor-card ${m.active ? "" : "inactive"}`} aria-label={m.name}>
             <header>
@@ -63,18 +73,27 @@ export function MentorCards({
             </header>
             {teams.length ? (
               <ul>
-                {teams.map((t) => (
-                  <li key={t.id}>
-                    <label className={t.done ? "done" : ""}>
-                      <input
-                        type="checkbox"
-                        checked={t.done}
-                        onChange={(e) => toggle.mutate({ id: t.id, done: e.target.checked })}
-                      />
-                      <span dir="ltr">{t.team_code}</span>
-                    </label>
-                  </li>
-                ))}
+                {teams.map((t) => {
+                  const team = teamByCode.get(t.team_code);
+                  const row = team && progress.find((r) => r.participant_id === team.id && r.mentor_id === m.id);
+                  const isDone = t.done || !!row?.done;
+                  const state = isDone ? "done" : row?.started ? "started" : "none";
+                  return (
+                    <li key={t.id}>
+                      <label className={isDone ? "done" : ""}>
+                        <input
+                          type="checkbox"
+                          checked={isDone}
+                          onChange={(e) =>
+                            toggle.mutate({ id: t.id, done: e.target.checked, mentorId: m.id, ...(team ? { teamId: team.id } : {}) })
+                          }
+                        />
+                        <span dir="ltr">{t.team_code}</span>
+                        <em className={`mentor-team-state ${state}`}>{MENTOR_STEP_LABELS[state]}</em>
+                      </label>
+                    </li>
+                  );
+                })}
               </ul>
             ) : (
               <p className="mentor-none">لا توجد أفرقة معيّنة</p>

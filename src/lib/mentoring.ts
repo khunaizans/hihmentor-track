@@ -59,7 +59,7 @@ export const MENTOR_STEP_LABELS: Record<MentorStep, string> = {
   none: "لم يبدأ",
   started: "بدأ",
   first: "بدأ أولًا",
-  done: "انتهى",
+  done: "أنهى مع الفريق",
 };
 // Only one mentor per team is "first": the one the organizer picked by hand,
 // otherwise whoever started earliest among the team's chosen mentors.

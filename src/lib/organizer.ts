@@ -45,6 +45,7 @@ export async function saveTeamMentor(
   participantId: string,
   mentorId: string,
   patch: { started?: boolean; done?: boolean },
+  teamCode?: string | null,
 ) {
   const { error } = await supabase
     .from("team_mentors")
@@ -53,4 +54,13 @@ export async function saveTeamMentor(
       { onConflict: "participant_id,mentor_id" },
     );
   if (error) throw new Error("تعذر الحفظ؛ أعد المحاولة");
+  // Keep the mentors page checkbox for this mentor and team on the same value.
+  if (patch.done !== undefined && teamCode) {
+    const synced = await supabase
+      .from("mentor_assignments")
+      .update({ done: patch.done })
+      .eq("mentor_id", mentorId)
+      .eq("team_code", teamCode);
+    if (synced.error) throw new Error("تعذر الحفظ؛ أعد المحاولة");
+  }
 }

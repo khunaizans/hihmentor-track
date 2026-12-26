@@ -130,7 +130,7 @@ export function PeopleView({ kind }: { kind: "mentors" | "participants" }) {
           </button>
         </div>
         {mentor ? (
-          <MentorCards mentors={list as Mentor[]} assignments={d.assignments} actions={actions} />
+          <MentorCards mentors={list as Mentor[]} assignments={d.assignments} participants={d.participants} progress={d.progress} actions={actions} />
         ) : (
         <section className="panel table-scroll">
           <table>

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Check, ChevronsUpDown, Star } from "lucide-react";
-import { DUPLICATE_MENTOR, MENTOR_STEP_LABELS, TEAM_STATUS_LABELS, firstStarter, mentorStep, type Status } from "@/lib/mentoring";
+import { DUPLICATE_MENTOR, TEAM_STATUS_LABELS, firstStarter, mentorStep, type Status } from "@/lib/mentoring";
 import { saveTeam, saveTeamMentor, teamLabel } from "@/lib/organizer";
 import type { Mentor, Participant, TeamMentor } from "@/lib/operations";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -51,7 +51,7 @@ function TeamCard({ team, mentors, progress, ready }: { team: Participant; mento
   // A mentor starting moves a waiting team to "مع مرشد" so the two states never disagree.
   const step = useMutation({
     mutationFn: async ({ mentorId, patch }: { mentorId: string; patch: { started?: boolean; done?: boolean } }) => {
-      await saveTeamMentor(team.id, mentorId, patch);
+      await saveTeamMentor(team.id, mentorId, patch, team.team_number);
       if (patch.started && team.status === "available") await saveTeam(team.id, { status: "busy" });
     },
     onMutate: () => { setFailed(false); setMessage("جارٍ الحفظ…"); },
@@ -82,12 +82,13 @@ function TeamCard({ team, mentors, progress, ready }: { team: Participant; mento
           mutation.mutate({ mentor_ids: next });
         }} />
         {id && <div className="mentor-slot-state" role="group" aria-label={`متابعة ${name}`}>
-          <span className={`mentor-step ${state}`}>{first === id && <Star size={11} fill="currentColor" aria-hidden />}{MENTOR_STEP_LABELS[state]}{state === "done" && first === id ? " · الأول" : ""}</span>
-          {!row?.started && !row?.done && <button className="mentor-step-btn start" disabled={locked} onClick={() => step.mutate({ mentorId: id, patch: { started: true } })}>بدأ</button>}
-          {row?.started && first !== id && <button className="mentor-step-btn" disabled={locked} aria-label={`تعيين ${name} كأول من بدأ`} onClick={() => mutation.mutate({ first_mentor_id: id })}><Star size={11} aria-hidden />الأول</button>}
-          {row?.started && !row.done && <button className="mentor-step-btn" disabled={locked} aria-label={`تراجع عن بدء ${name}`} onClick={() => step.mutate({ mentorId: id, patch: { started: false } })}>تراجع</button>}
-          <label className="mentor-done" title="أنهى الإرشاد مع هذا الفريق"><input type="checkbox" checked={row?.done ?? false} disabled={locked} aria-label={`${name} أنهى الإرشاد مع هذا الفريق`}
+          <button className="mentor-opt none" aria-pressed={state === "none"} disabled={!ready}
+            onClick={() => step.mutate({ mentorId: id, patch: { started: false, done: false } })}>لم يبدأ</button>
+          <button className={`mentor-opt started ${first === id ? "first" : ""}`} aria-pressed={state === "started" || state === "first"} disabled={!ready}
+            onClick={() => step.mutate({ mentorId: id, patch: { started: true, done: false } })}>{first === id && <Star size={11} fill="currentColor" aria-hidden />}{first === id ? "بدأ أولًا" : "بدأ"}</button>
+          <label className={`mentor-opt done ${row?.done ? "on" : ""}`}><input type="checkbox" checked={row?.done ?? false} disabled={!ready} aria-label={`${name} أنهى الإرشاد مع هذا الفريق`}
             onChange={(e) => step.mutate({ mentorId: id, patch: { done: e.target.checked } })} /><span>أنهى مع الفريق</span></label>
+          {row?.started && first !== id && <button className="mentor-opt make-first" disabled={!ready} aria-label={`تعيين ${name} كأول من بدأ`} onClick={() => mutation.mutate({ first_mentor_id: id })}><Star size={11} aria-hidden />الأول</button>}
         </div>}
         </div>; })}
     </div>

@@ -1,7 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const backend = vi.hoisted(() => {
-  const eq = vi.fn(async () => ({ error: null }));
+  const chain: { eq: ReturnType<typeof vi.fn>; then: (r: (v: { error: null }) => unknown) => unknown } = {
+    eq: vi.fn(() => chain),
+    then: (r) => r({ error: null }),
+  };
+  const eq = chain.eq;
   const update = vi.fn(() => ({ eq }));
   const upsert = vi.fn(async () => ({ error: null }));
   return { from: vi.fn(() => ({ update, upsert })), update, upsert, eq };
@@ -41,5 +45,15 @@ describe("team mentor selections", () => {
       { participant_id: "team", mentor_id: "m1", done: true },
       { onConflict: "participant_id,mentor_id" },
     );
+  });
+  it("keeps the mentors page checkbox on the same value as the organizer's", async () => {
+    await saveTeamMentor("team", "m1", { done: true }, "HIH-229");
+    expect(backend.update).toHaveBeenCalledWith({ done: true });
+    expect(backend.eq).toHaveBeenCalledWith("mentor_id", "m1");
+    expect(backend.eq).toHaveBeenCalledWith("team_code", "HIH-229");
+  });
+  it("returns a mentor to not started without touching the mentors page", async () => {
+    await saveTeamMentor("team", "m1", { started: false }, "HIH-229");
+    expect(backend.update).not.toHaveBeenCalled();
   });
 });
