@@ -779,26 +779,28 @@ function MentorCard({ mentor: m }: { mentor: Mentor }) {
     </section>
   );
 }
-export const COORDS: Record<number, [number, number]> = {
-  7: [13.4, 71],
-  8: [17.8, 71],
-  13: [27.8, 64.2],
-  14: [35.3, 64.2],
-  34: [9.2, 24],
-  35: [13.9, 24],
-  37: [18.7, 24],
-  38: [23.4, 24],
-  40: [31.4, 24],
-  55: [58.7, 64.4],
-  67: [62.2, 24],
-  68: [70, 24],
-  69: [79.6, 24],
-  70: [89.2, 24],
-  74: [85.3, 49],
-  82: [88.3, 72],
-  83: [78, 72],
-  86: [66.3, 64.4],
-  87: [62.5, 64.4],
+// Room bounds measured on the unchanged 1920 × 1080 floor plan.
+// Percentages stay aligned with the image through resizing, zoom and pan.
+export const COORDS: Record<number, [number, number, number, number]> = {
+  7: [11.2738, 62.8906, 4.2460, 16.5365],
+  8: [15.6662, 62.8906, 4.3192, 16.5365],
+  13: [24.5974, 56.3802, 6.5154, 15.8854],
+  14: [31.2592, 56.3802, 8.0527, 15.8854],
+  34: [7.0278, 15.4948, 4.4656, 16.9271],
+  35: [11.6398, 15.4948, 4.6120, 16.9271],
+  37: [16.3982, 15.4948, 4.5388, 16.9271],
+  38: [21.0835, 15.4948, 5.1245, 16.9271],
+  40: [26.3543, 15.4948, 10.5417, 16.9271],
+  55: [56.8082, 56.3802, 3.7335, 15.8854],
+  67: [58.2723, 15.4948, 7.8331, 17.0573],
+  68: [66.2518, 15.4948, 8.2723, 17.0573],
+  69: [74.6706, 15.4948, 10.6149, 17.0573],
+  70: [85.4319, 15.4948, 7.5403, 17.0573],
+  74: [77.6720, 36.9792, 15.3001, 23.4375],
+  82: [83.3089, 64.4531, 9.6633, 14.9740],
+  83: [72.3280, 64.4531, 10.8346, 14.9740],
+  86: [64.4949, 56.3802, 3.6603, 15.8854],
+  87: [60.6881, 56.3802, 3.6603, 15.8854],
 };
 export function FloorPlanMap({
   mentors: all,
@@ -817,7 +819,7 @@ export function FloorPlanMap({
         maxScale={4}
         wheel={{ step: 0.05 }}
         doubleClick={{ disabled: true }}
-        {...(organizer ? { panning: { excluded: ["a", "button"] } } : {})}
+        panning={{ excluded: ["a", "button"] }}
       >
         {({ zoomIn, zoomOut, resetTransform }) => (
           <>
@@ -838,26 +840,24 @@ export function FloorPlanMap({
                   src={floorPlan.url}
                   alt="مخطط قاعات هاكاثون الابتكار الصحي، الدور الأرضي"
                   fetchPriority="high"
+                  width={1920}
+                  height={1080}
                 />
                 {ROOM_NUMBERS.map((r) => {
                   const c = COORDS[r];
                   if (!c) return null;
                   const mentors = all.filter((m) => m.active && m.room_number === r);
                   const common = {
-                    className: `map-hotspot ${mentors.some((m) => m.status === "busy") ? "occupied" : ""}`,
-                    style: { left: `${c[0]}%`, top: `${c[1]}%` },
+                    className: "map-hotspot",
+                    style: { left: `${c[0]}%`, top: `${c[1]}%`, width: `${c[2]}%`, height: `${c[3]}%` },
                     "aria-label": `القاعة ${r}: ${mentors.length} مرشد، ${mentors.filter((m) => m.status === "available").length} متاح، ${mentors.filter((m) => m.status === "busy").length} مشغول، ${mentors.filter((m) => m.status === "completed").length} انتهى`,
                     title: `القاعة ${r} · ${mentors.length} مرشد`,
                   };
                   return organizer ? (
                     <Link key={r} to="/organizer" search={{ room: String(r) }} {...common}>
-                      {r}
-                      <i />
                     </Link>
                   ) : (
                     <Link key={r} to="/rooms/$room" params={{ room: String(r) }} {...common}>
-                      {r}
-                      <i />
                     </Link>
                   );
                 })}
@@ -867,12 +867,7 @@ export function FloorPlanMap({
         )}
       </TransformWrapper>
       <div className="map-legend">
-        <span>
-          <i className="live-dot" /> قاعة متاحة
-        </span>
-        <span className="busy-text">
-          <i /> جلسة جارية
-        </span>
+        <span>اضغط على رقم القاعة لعرض المرشدين</span>
         <span>19 قاعة إرشاد · المخطط الأصلي</span>
       </div>
     </section>

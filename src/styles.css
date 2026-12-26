@@ -1247,34 +1247,32 @@ footer i {
 .floor-plan img {
   display: block;
   width: 100%;
+  height: auto;
 }
 .map-hotspot {
   position: absolute;
-  transform: translate(-50%, -50%);
-  color: var(--primary-foreground);
-  background: var(--primary);
-  min-width: 27px;
-  min-height: 26px;
-  padding: 3px 5px;
-  border: 2px solid var(--primary-foreground);
-  border-radius: 7px;
-  font-size: 11px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  box-shadow: 0 2px 6px color-mix(in oklch, var(--foreground) 20%, transparent);
+  display: block;
+  cursor: pointer;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 2px;
+  padding: 0;
+  min-width: 0;
+  min-height: 0;
+  box-shadow: none;
+  -webkit-tap-highlight-color: transparent;
 }
-.map-hotspot.occupied {
-  background: var(--warning);
+@media (hover: hover) {
+  .map-hotspot:hover {
+    border-color: color-mix(in oklch, var(--primary) 35%, transparent);
+    background: color-mix(in oklch, var(--primary) 3%, transparent);
+  }
 }
-.map-hotspot i {
-  height: 5px;
-  width: 5px;
-  background: var(--success);
-  position: absolute;
-  top: -2px;
-  left: -2px;
-  border-radius: 50%;
+.map-hotspot:focus-visible,
+.map-hotspot:active {
+  outline: 1px solid color-mix(in oklch, var(--primary) 55%, transparent);
+  outline-offset: -1px;
+  background: color-mix(in oklch, var(--primary) 3%, transparent);
 }
 .map-legend {
   display: flex;
@@ -1636,18 +1634,6 @@ footer i {
     font-size: 10px;
     padding: 8px;
   }
-  .map-hotspot {
-    min-width: 16px;
-    min-height: 17px;
-    font-size: 7px;
-    padding: 1px 3px;
-    border-width: 1px;
-    border-radius: 4px;
-  }
-  .map-hotspot i {
-    height: 3px;
-    width: 3px;
-  }
   .map-legend {
     gap: 9px;
     font-size: 8px;
@@ -1698,7 +1684,6 @@ footer i {
 .organizer-heading p, .organizer-map-help { color: var(--muted-foreground); font-size: 13px; margin-top: 8px; }
 .organizer-connection { display: flex; align-items: center; gap: 6px; color: var(--muted-foreground); font-size: 12px; flex-shrink: 0; }
 .organizer-map { overflow: hidden; }
-.organizer-map .floor-plan img { aspect-ratio: auto 16 / 9; }
 .organizer-map-help { margin: 15px 0 0; }
 .organizer-room { padding: 22px; }
 .organizer-room-heading h2 { font-size: 20px; }
@@ -1730,7 +1715,7 @@ footer i {
 .organizer-empty { text-align: center; padding: 50px 15px; color: var(--muted-foreground); }
 .organizer-team-popover { padding: 4px; width: min(340px, calc(100vw - 28px)); }
 .organizer-page button:disabled { cursor: not-allowed; }
-.organizer-page a:focus-visible, .organizer-page button:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }
+.organizer-page a:not(.map-hotspot):focus-visible, .organizer-page button:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }
 @media (max-width: 1100px) {
   .organizer-mentor { grid-template-columns: minmax(120px, 1fr) minmax(0, 3fr); }
   .organizer-statuses { grid-column: 2; }
@@ -1752,6 +1737,5 @@ footer i {
   .organizer-statuses, .organizer-save { grid-column: 1 / -1; }
   .organizer-status { flex: 1; }
   .organizer-map { padding: 10px; }
-  .organizer-map .map-hotspot { min-width: 25px; min-height: 25px; font-size: 10px; border-radius: 5px; }
   .organizer-map-help { font-size: 10px; }
 }
