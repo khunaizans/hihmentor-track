@@ -1,0 +1,2 @@
+DROP POLICY IF EXISTS public_sessions_read ON public.mentoring_sessions;
+COMMENT ON TABLE public.mentoring_sessions IS 'DEPRECATED: retired session history, unused by the app; readable only by admin and organizer accounts.';
