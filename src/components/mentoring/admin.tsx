@@ -80,7 +80,7 @@ export function PeopleView({ kind }: { kind: "mentors" | "participants" }) {
               setName("");
               setExternal("");
               setTeam("");
-              setRoom("7");
+              setRoom(mentor ? "7" : "");
               setOpen(true);
             }}
           >
@@ -94,6 +94,7 @@ export function PeopleView({ kind }: { kind: "mentors" | "participants" }) {
                 <th>الاسم</th>
                 <th>الرقم التعريفي</th>
                 <th>{mentor ? "القاعة" : "الفريق"}</th>
+                {!mentor && <th>القاعة</th>}
                 <th>الحالة</th>
                 <th>الإجراءات</th>
               </tr>
@@ -105,7 +106,8 @@ export function PeopleView({ kind }: { kind: "mentors" | "participants" }) {
                     <strong>{p.name}</strong>
                   </td>
                   <td>{p.external_id ?? p.id.slice(0, 8)}</td>
-                  <td>{"room_number" in p ? p.room_number : (p.team_number ?? "—")}</td>
+                  <td>{"team_number" in p ? (p.team_number ?? "—") : p.room_number}</td>
+                  {"team_number" in p && <td>{p.room_number ?? "—"}</td>}
                   <td>{p.active ? "نشط" : "غير نشط"}</td>
                   <td>
                     <div className="row-actions">
@@ -115,7 +117,7 @@ export function PeopleView({ kind }: { kind: "mentors" | "participants" }) {
                           setEdit(p);
                           setName(p.name);
                           setExternal(p.external_id ?? "");
-                          setRoom("room_number" in p ? String(p.room_number) : "7");
+                          setRoom(p.room_number ? String(p.room_number) : "");
                           setTeam("team_number" in p ? (p.team_number ?? "") : "");
                           setOpen(true);
                         }}
@@ -164,17 +166,6 @@ export function PeopleView({ kind }: { kind: "mentors" | "participants" }) {
             onSubmit={async (e) => {
               e.preventDefault();
               setBusy(true);
-              const payload = mentor
-                ? {
-                    name: name.trim(),
-                    external_id: external.trim() || null,
-                    room_number: Number(room),
-                  }
-                : {
-                    name: name.trim(),
-                    external_id: external.trim() || null,
-                    team_number: team.trim() || null,
-                  };
               const { error } = await savePerson(
                 kind,
                 {
@@ -210,10 +201,21 @@ export function PeopleView({ kind }: { kind: "mentors" | "participants" }) {
                 options={ROOM_NUMBERS.map((r) => ({ value: String(r), label: `القاعة ${r}` }))}
               />
             ) : (
-              <label>
-                رقم الفريق
-                <input value={team} onChange={(e) => setTeam(e.target.value)} />
-              </label>
+              <>
+                <label>
+                  رقم الفريق
+                  <input value={team} onChange={(e) => setTeam(e.target.value)} />
+                </label>
+                <FilterSelect
+                  value={room}
+                  onChange={setRoom}
+                  label="رقم القاعة"
+                  options={[
+                    { value: "all", label: "بدون قاعة" },
+                    ...ROOM_NUMBERS.map((r) => ({ value: String(r), label: `القاعة ${r}` })),
+                  ]}
+                />
+              </>
             )}
             <button className="btn-primary" disabled={busy}>
               حفظ البيانات
@@ -267,7 +269,6 @@ export function HistoryView({ reports = false }: { reports?: boolean }) {
               {[
                 ["المرشدون الذين أنهوا الإرشاد", d.stats.completed],
                 ["مشاركون حصلوا على الإرشاد", d.stats.mentored],
-                ["متوسط مدة الجلسة", `${Math.round(d.stats.average / 60)} دقيقة`],
                 [
                   "نسبة الانشغال",
                   `${d.stats.mentors ? Math.round((d.stats.busy / d.stats.mentors) * 100) : 0}%`,
@@ -280,24 +281,6 @@ export function HistoryView({ reports = false }: { reports?: boolean }) {
               ))}
             </div>
             <div className="report-grid">
-              <section className="panel">
-                <div className="panel-heading">
-                  <h2>مدد جلسات الإرشاد</h2>
-                </div>
-                {d.stats.durations.map((r) => (
-                  <div className="report-bar" key={r.label}>
-                    <span>{r.label}</span>
-                    <progress value={r.total} max={Math.max(1, d.stats.sessions)} />
-                    <strong>{r.total}</strong>
-                  </div>
-                ))}
-                {!d.stats.durations.length && (
-                  <EmptyState
-                    title="لا توجد جلسات مكتملة"
-                    description="تظهر إحصاءات المدد بعد انتهاء أول جلسة."
-                  />
-                )}
-              </section>
               <section className="panel">
                 <div className="panel-heading">
                   <h2>إحصاءات إرشاد المشاركين</h2>
@@ -358,7 +341,6 @@ export function HistoryView({ reports = false }: { reports?: boolean }) {
                     القاعة: s.room_number,
                     "بداية الجلسة": s.started_at,
                     "نهاية الجلسة": s.ended_at ?? "",
-                    "المدة بالثواني": s.duration_seconds ?? 0,
                     الحالة: s.ended_at ? "مكتملة" : "جارية",
                     المنظم: s.organizer_email,
                   })),
@@ -378,7 +360,6 @@ export function HistoryView({ reports = false }: { reports?: boolean }) {
                   <th>القاعة</th>
                   <th>بداية الجلسة</th>
                   <th>نهاية الجلسة</th>
-                  <th>المدة</th>
                   <th>الحالة</th>
                   <th>المنظم</th>
                 </tr>
@@ -393,7 +374,6 @@ export function HistoryView({ reports = false }: { reports?: boolean }) {
                     <td dir="ltr">
                       {s.ended_at ? new Date(s.ended_at).toLocaleString("en-GB") : "—"}
                     </td>
-                    <td>{Math.round((s.duration_seconds ?? 0) / 60)} دقيقة</td>
                     <td>{s.ended_at ? "مكتملة" : "جارية"}</td>
                     <td>{s.organizer_email}</td>
                   </tr>
@@ -433,7 +413,7 @@ export function ImportView() {
     exportExcel(
       k === "mentors"
         ? [{ "اسم المرشد": "", "رقم القاعة": "", "الرقم التعريفي": "" }]
-        : [{ "اسم المشارك": "", "الرقم التعريفي": "", "رقم الفريق": "" }],
+        : [{ "اسم المشارك": "", "الرقم التعريفي": "", "رقم الفريق": "", "رقم القاعة": "" }],
       k === "mentors" ? "قالب المرشدين" : "قالب المشاركين",
     );
   return (
@@ -453,7 +433,7 @@ export function ImportView() {
                 <p>
                   {k === "mentors"
                     ? "اسم المرشد، رقم القاعة، الرقم التعريفي"
-                    : "اسم المشارك، الرقم التعريفي، رقم الفريق"}
+                    : "اسم المشارك، الرقم التعريفي، رقم الفريق، رقم القاعة"}
                 </p>
               </div>
               <button
@@ -536,7 +516,7 @@ export function ImportView() {
                       team_number: text("رقم الفريق") || null,
                       error: !name
                         ? "الاسم مطلوب"
-                        : mentor && !validRoom(room)
+                        : (mentor || text("رقم القاعة")) && !validRoom(room)
                           ? "رقم القاعة غير صالح"
                           : duplicate
                             ? "صف مكرر في الملف"
@@ -608,9 +588,6 @@ export function ImportView() {
                       failed++;
                       continue;
                     }
-                    const payload = mentor
-                      ? { name: r.name, external_id: r.external_id, room_number: r.room_number }
-                      : { name: r.name, external_id: r.external_id, team_number: r.team_number };
                     const res = await savePerson(kind, r, r.existing);
                     if (res.error) failed++;
                     else success++;
@@ -728,7 +705,12 @@ async function savePerson(
       ? await supabase.from("mentors").update(payload).eq("id", id)
       : await supabase.from("mentors").insert(payload);
   }
-  const payload = { name: row.name, external_id: row.external_id, team_number: row.team_number };
+  const payload = {
+    name: row.name,
+    external_id: row.external_id,
+    team_number: row.team_number,
+    room_number: validRoom(row.room_number) ? row.room_number : null,
+  };
   return id
     ? await supabase.from("participants").update(payload).eq("id", id)
     : await supabase.from("participants").insert(payload);

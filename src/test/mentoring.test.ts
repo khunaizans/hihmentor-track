@@ -1,25 +1,19 @@
 import { describe, it, expect } from "vitest";
-import { validateSession, timer, validRoom } from "../lib/mentoring";
+import { validateMentors, mentorState, validRoom } from "../lib/mentoring";
 describe("mentoring operating rules", () => {
-  it("requires a participant before starting", () =>
-    expect(validateSession("busy", [])).not.toBeNull());
-  it("allows one to three participants", () => {
-    for (const ids of [["a"], ["a", "b"], ["a", "b", "c"]])
-      expect(validateSession("busy", ids)).toBeNull();
+  it("allows zero to three different mentors per team", () => {
+    for (const ids of [[], ["a"], ["a", "b"], ["a", "b", "c"]])
+      expect(validateMentors(ids)).toBeNull();
   });
-  it("rejects duplicates", () => expect(validateSession("busy", ["a", "a"])).not.toBeNull());
-  it("rejects more than three", () =>
-    expect(validateSession("busy", ["a", "b", "c", "d"])).not.toBeNull());
-  it("allows empty fields when available", () =>
-    expect(validateSession("available", [])).toBeNull());
-  it("calculates persistent elapsed time from timestamps", () =>
-    expect(timer("2026-12-24T08:00:00Z", null, Date.parse("2026-12-24T08:15:05Z"))).toBe(
-      "00:15:05",
-    ));
-  it("freezes a completed timer", () =>
-    expect(
-      timer("2026-12-24T08:00:00Z", "2026-12-24T08:12:10Z", Date.parse("2026-12-24T10:00:00Z")),
-    ).toBe("00:12:10"));
+  it("rejects the same mentor twice", () => expect(validateMentors(["a", "a"])).not.toBeNull());
+  it("rejects more than three mentors", () =>
+    expect(validateMentors(["a", "b", "c", "d"])).not.toBeNull());
+  it("marks a mentor busy while a team that chose them is being mentored", () => {
+    const team = { active: true, status: "busy" as const, mentor_ids: ["m"] };
+    expect(mentorState("m", [team])).toBe("busy");
+    expect(mentorState("other", [team])).toBe("available");
+    expect(mentorState("m", [{ ...team, status: "completed" }])).toBe("completed");
+  });
   it("validates the fixed room list", () => {
     expect(validRoom(87)).toBe(true);
     expect(validRoom(9)).toBe(false);

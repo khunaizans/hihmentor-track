@@ -1689,7 +1689,7 @@ footer i {
 .organizer-room-heading h2 { font-size: 20px; }
 .organizer-mentor {
   display: grid;
-  grid-template-columns: minmax(110px, 1fr) minmax(0, 3fr) auto auto;
+  grid-template-columns: minmax(130px, 1fr) minmax(0, 3fr) auto;
   align-items: center;
   column-gap: 18px;
   row-gap: 9px;
@@ -1708,18 +1708,16 @@ footer i {
 .organizer-status[aria-pressed="true"] { background: var(--accent); color: var(--primary); border-color: var(--primary); opacity: 1; }
 .organizer-status.busy[aria-pressed="true"] { color: var(--warning); border-color: var(--warning); }
 .organizer-status.completed[aria-pressed="true"] { color: var(--success); border-color: var(--success); }
-.organizer-timer { display: flex; align-items: center; gap: 7px; color: var(--primary); }
-.organizer-timer .timer { font-size: 18px; }
 .organizer-save { grid-column: 2 / -1; font-size: 11px; color: var(--muted-foreground); }
 .organizer-save.save-error { color: var(--destructive); }
 .organizer-empty { text-align: center; padding: 50px 15px; color: var(--muted-foreground); }
 .organizer-team-popover { padding: 4px; width: min(340px, calc(100vw - 28px)); }
-.organizer-page button:disabled { cursor: not-allowed; }
+.organizer-room button:disabled { cursor: not-allowed; }
+.organizer-room > .organizer-mentor:first-child { border-top: 0; padding-top: 0; }
 .organizer-page a:not(.map-hotspot):focus-visible, .organizer-page button:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }
 @media (max-width: 1100px) {
   .organizer-mentor { grid-template-columns: minmax(120px, 1fr) minmax(0, 3fr); }
   .organizer-statuses { grid-column: 2; }
-  .organizer-timer { grid-column: 1; grid-row: 2; }
 }
 @media (max-width: 760px) {
   .organizer-page { padding: 18px 12px; }
@@ -1731,9 +1729,8 @@ footer i {
   .organizer-room-heading { gap: 8px; }
   .organizer-room-heading h2 { font-size: 18px; }
   .organizer-room-heading .btn-outline { font-size: 11px; min-height: 44px; }
-  .organizer-mentor { grid-template-columns: minmax(0, 1fr) auto; gap: 14px; padding: 18px 0; }
+  .organizer-mentor { grid-template-columns: minmax(0, 1fr); gap: 14px; padding: 18px 0; }
   .organizer-teams { grid-column: 1 / -1; grid-template-columns: 1fr; }
-  .organizer-timer { grid-column: 2; grid-row: 1; }
   .organizer-statuses, .organizer-save { grid-column: 1 / -1; }
   .organizer-status { flex: 1; }
   .organizer-map { padding: 10px; }

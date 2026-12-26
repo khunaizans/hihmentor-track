@@ -146,7 +146,10 @@ export type Database = {
           active: boolean
           external_id: string | null
           id: string
+          mentor_ids: string[]
           name: string
+          room_number: number | null
+          status: Database["public"]["Enums"]["mentor_status"]
           team_number: string | null
         }
         ComputedFields: never
@@ -154,17 +157,31 @@ export type Database = {
           active?: boolean
           external_id?: string | null
           id?: string
+          mentor_ids?: string[]
           name: string
+          room_number?: number | null
+          status?: Database["public"]["Enums"]["mentor_status"]
           team_number?: string | null
         }
         Update: {
           active?: boolean
           external_id?: string | null
           id?: string
+          mentor_ids?: string[]
           name?: string
+          room_number?: number | null
+          status?: Database["public"]["Enums"]["mentor_status"]
           team_number?: string | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "participants_room_number_fkey"
+            columns: ["room_number"]
+            isOneToOne: false
+            referencedRelation: "rooms"
+            referencedColumns: ["number"]
+          },
+        ]
       }
       rooms: {
         Row: {

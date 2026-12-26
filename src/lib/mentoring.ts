@@ -4,22 +4,29 @@ export const ROOM_NUMBERS = [
 export type Status = "available" | "busy" | "completed";
 export const STATUS_LABELS: Record<Status, string> = {
   available: "متاح",
-  busy: "مع مشارك",
+  busy: "مع فريق",
   completed: "انتهى من الإرشاد",
 };
-export function validateSession(status: Status, participants: string[]) {
-  if (participants.length > 3 || new Set(participants).size !== participants.length)
-    return "اختر حتى 3 مشاركين مختلفين";
-  if (status === "busy" && !participants.length) return "اختر مشاركاً واحداً على الأقل";
+export const TEAM_STATUS_LABELS: Record<Status, string> = {
+  available: "بانتظار الإرشاد",
+  busy: "مع مرشد",
+  completed: "انتهى الإرشاد",
+};
+export const DUPLICATE_MENTOR = "هذا المرشد مختار مسبقاً لهذا الفريق";
+export function validateMentors(mentors: string[]) {
+  if (new Set(mentors).size !== mentors.length) return DUPLICATE_MENTOR;
+  if (mentors.length > 3) return "اختر حتى 3 مرشدين";
   return null;
 }
-export function timer(start: string | null, end: string | null, now: number) {
-  const seconds = start
-    ? Math.max(0, Math.floor(((end ? Date.parse(end) : now) - Date.parse(start)) / 1000))
-    : 0;
-  return [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60]
-    .map((n) => String(n).padStart(2, "0"))
-    .join(":");
+// A mentor's state follows the teams that selected them.
+export function mentorState(
+  mentorId: string,
+  teams: { active: boolean; status: Status; mentor_ids: string[] }[],
+): Status {
+  const mine = teams.filter((t) => t.active && t.mentor_ids.includes(mentorId));
+  if (mine.some((t) => t.status === "busy")) return "busy";
+  if (mine.some((t) => t.status === "completed")) return "completed";
+  return "available";
 }
 export function validRoom(value: number) {
   return ROOM_NUMBERS.includes(value);

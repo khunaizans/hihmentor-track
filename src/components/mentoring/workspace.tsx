@@ -1,4 +1,4 @@
-import { useEffect, useState, createContext, useContext, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Link, useNavigate, useSearch, useLocation } from "@tanstack/react-router";
 import { useSuspenseQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -19,12 +19,10 @@ import {
   RefreshCw,
   Clock,
   Check,
-  ChevronsUpDown,
 } from "lucide-react";
-import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
-import { operationsOptions, type Mentor } from "@/lib/operations";
-import { ROOM_NUMBERS, STATUS_LABELS, timer, validateSession, type Status } from "@/lib/mentoring";
+import { operationsOptions, type Participant } from "@/lib/operations";
+import { ROOM_NUMBERS, STATUS_LABELS, mentorState, type Status } from "@/lib/mentoring";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import {
   Select,
@@ -33,7 +31,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { RoomTeams } from "./teams";
+import { teamLabel } from "@/lib/organizer";
 import { TransformWrapper, TransformComponent } from "react-zoom-pan-pinch";
 import floorPlan from "@/assets/floor-plan.asset.json";
 export const NAV = [
@@ -79,17 +78,6 @@ export function useFilters() {
 
 export function useOperations() {
   return useSuspenseQuery(operationsOptions).data;
-}
-const ClockOffset = createContext(0);
-export function useNow() {
-  const offset = useContext(ClockOffset);
-  const [now, setNow] = useState(0);
-  useEffect(() => {
-    setNow(Date.now());
-    const id = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(id);
-  }, []);
-  return now ? now + offset : 0;
 }
 export function StatusBadge({ status }: { status: Status }) {
   return (
@@ -166,16 +154,6 @@ export function Workspace({
   const qc = useQueryClient();
   const [menu, setMenu] = useState(false);
   const [online, setOnline] = useState(false);
-  const [clockOffset, setClockOffset] = useState(0);
-  useEffect(() => {
-    let cancelled = false;
-    const before = Date.now();
-    void supabase.rpc("server_clock").then(({ data: serverTime, error }) => {
-      if (!cancelled && !error && serverTime)
-        setClockOffset(Date.parse(serverTime) - (before + Date.now()) / 2);
-    });
-    return () => { cancelled = true; };
-  }, []);
   useEffect(() => {
     let timeout: ReturnType<typeof setTimeout>;
     const refresh = () => {
@@ -209,7 +187,7 @@ export function Workspace({
   }, [qc]);
   const nav = NAV;
   return (
-    <ClockOffset.Provider value={clockOffset}>
+    <>
       <div className="app-shell" dir="rtl">
         <aside className={`sidebar ${menu ? "open" : ""}`}>
           <Link to="/" className="brand">
@@ -286,13 +264,12 @@ export function Workspace({
           </main>
         </div>
       </div>
-    </ClockOffset.Provider>
+    </>
   );
 }
 export function Dashboard() {
   const d = useOperations();
   const s = d.stats;
-  const now = useNow();
   return (
     <Workspace title="لوحة التحكم" description="نظرة شاملة على سير جلسات الإرشاد، لحظة بلحظة.">
       <div className="section-title">
@@ -386,7 +363,7 @@ export function Dashboard() {
         <div className="panel-heading">
           <div>
             <h2>متابعة المرشدين مباشرة</h2>
-            <p>آخر حالات المرشدين وجلسات الإرشاد الحالية</p>
+            <p>آخر حالات المرشدين والفرق التي اختارتهم</p>
           </div>
           <Link to="/mentors">
             عرض جميع المرشدين <ChevronLeft size={14} />
@@ -421,14 +398,13 @@ export function Dashboard() {
 }
 export function MentorTracking({ compact = false }: { compact?: boolean }) {
   const d = useOperations();
-  const now = useNow();
   const { q, setQ, room, setRoom, status, setStatus } = useFilters();
   const list = d.mentors.filter(
     (m) =>
       m.active &&
       m.name.includes(q) &&
       (!room || m.room_number === Number(room)) &&
-      (!status || m.status === status),
+      (!status || mentorState(m.id, d.participants) === status),
   );
   return (
     <>
@@ -459,21 +435,13 @@ export function MentorTracking({ compact = false }: { compact?: boolean }) {
             <tr>
               <th>المرشد</th>
               <th>القاعة</th>
-              <th>المشاركون</th>
+              <th>الفرق</th>
               <th>الحالة</th>
-              <th>مدة الجلسة</th>
-              <th>الجلسات المكتملة</th>
-              <th>آخر تحديث</th>
               <th />
             </tr>
           </thead>
           <tbody>
             {list.slice(0, compact ? 5 : list.length).map((m) => {
-              const session =
-                d.sessions.find((s) => s.mentor_id === m.id && !s.ended_at) ??
-                d.sessions
-                  .filter((s) => s.mentor_id === m.id)
-                  .sort((a, b) => b.started_at.localeCompare(a.started_at))[0];
               return (
                 <tr key={m.id}>
                   <td>
@@ -486,22 +454,13 @@ export function MentorTracking({ compact = false }: { compact?: boolean }) {
                     <span className="room-number">{m.room_number}</span>
                   </td>
                   <td>
-                    {m.selected_participants
-                      .map((id) => d.participants.find((p) => p.id === id)?.name ?? "")
+                    {d.participants
+                      .filter((p) => p.active && p.mentor_ids.includes(m.id))
+                      .map(teamLabel)
                       .join("، ") || "—"}
                   </td>
                   <td>
-                    <StatusBadge status={m.status} />
-                  </td>
-                  <td className="timer">
-                    {timer(session?.started_at ?? null, session?.ended_at ?? null, now)}
-                  </td>
-                  <td>{d.sessions.filter((s) => s.mentor_id === m.id && s.ended_at).length}</td>
-                  <td>
-                    {new Date(m.updated_at).toLocaleTimeString("en-GB", {
-                      hour: "2-digit",
-                      minute: "2-digit",
-                    })}
+                    <StatusBadge status={mentorState(m.id, d.participants)} />
                   </td>
                   <td>
                     <Link
@@ -561,7 +520,7 @@ export function RoomsView() {
   return (
     <Workspace
       title="القاعات"
-      description="اختر القاعة للوصول مباشرة إلى المرشدين وإدارة جلسات الإرشاد."
+      description="اختر القاعة للوصول مباشرة إلى فرقها واختيار المرشدين."
     >
       <div className="rooms-toolbar">
         <SearchField value={q} onChange={setQ} placeholder="ابحث برقم القاعة..." />
@@ -571,7 +530,7 @@ export function RoomsView() {
       </div>
       <div className="rooms-grid">
         {ROOM_NUMBERS.filter((r) => String(r).includes(q)).map((r) => {
-          const mentors = d.mentors.filter((m) => m.active && m.room_number === r);
+          const mentors = d.participants.filter((m) => m.active && m.room_number === r);
           return (
             <Link to="/rooms/$room" params={{ room: String(r) }} className="room-card" key={r}>
               <div className="room-card-top">
@@ -580,15 +539,15 @@ export function RoomsView() {
               </div>
               <span>القاعة</span>
               <h2>{r}</h2>
-              <p>{mentors.length} مرشد</p>
+              <p>{mentors.length} فريق</p>
               <div className="room-counts">
                 <span className="available-text">
                   <i />
-                  {mentors.filter((m) => m.status === "available").length} متاح
+                  {mentors.filter((m) => m.status === "available").length} بانتظار
                 </span>
                 <span className="busy-text">
                   <i />
-                  {mentors.filter((m) => m.status === "busy").length} مشغول
+                  {mentors.filter((m) => m.status === "busy").length} مع مرشد
                 </span>
                 <span>{mentors.filter((m) => m.status === "completed").length} انتهى</span>
               </div>
@@ -604,183 +563,18 @@ export function RoomView({ room }: { room: number }) {
   return (
     <Workspace
       title={`القاعة ${room}`}
-      description="إدارة سريعة لجلسات المرشدين في القاعة. تُحفظ جميع التحديثات تلقائياً."
+      description="فرق القاعة والمرشدون المختارون لكل فريق. تُحفظ جميع التحديثات تلقائياً."
     >
       <Link to="/rooms" className="back-link">
         القاعات <ChevronLeft size={15} /> القاعة {room}
       </Link>
-      <div className="mentor-management">
-        {d.mentors
-          .filter((m) => m.active && m.room_number === room)
-          .map((m) => (
-            <MentorCard key={m.id} mentor={m} />
-          ))}
-        {!d.mentors.some((m) => m.active && m.room_number === room) && (
-          <section className="panel">
-            <EmptyState
-              icon={GraduationCap}
-              title="لا يوجد مرشدون في هذه القاعة"
-              description="يمكن إسناد المرشدين إلى القاعة من صفحة المرشدين."
-            />
-          </section>
-        )}
-      </div>
+      <section className="panel organizer-room">
+        <RoomTeams room={room} participants={d.participants} mentors={d.mentors} />
+      </section>
     </Workspace>
   );
 }
-function ParticipantPicker({
-  value,
-  onChange,
-  excluded,
-  disabled,
-  label,
-}: {
-  value: string;
-  onChange: (v: string) => void;
-  excluded: string[];
-  disabled: boolean;
-  label: string;
-}) {
-  const d = useOperations();
-  const [q, setQ] = useState("");
-  const [open, setOpen] = useState(false);
-  return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <button disabled={disabled} className="participant-picker" aria-label={label}>
-          {d.participants.find((p) => p.id === value)?.name ?? label}
-          <ChevronsUpDown size={14} />
-        </button>
-      </PopoverTrigger>
-      <PopoverContent dir="rtl" className="picker-popover">
-        <SearchField value={q} onChange={setQ} placeholder="ابحث عن المشارك..." />
-        <div className="picker-list">
-          <button
-            onClick={() => {
-              onChange("");
-              setOpen(false);
-            }}
-          >
-            بدون مشارك
-          </button>
-          {d.participants
-            .filter(
-              (p) => p.active && p.name.includes(q) && (!excluded.includes(p.id) || p.id === value),
-            )
-            .map((p) => (
-              <button
-                key={p.id}
-                onClick={() => {
-                  onChange(p.id);
-                  setOpen(false);
-                }}
-              >
-                {p.name}
-                <small>
-                  {p.external_id ?? p.id.slice(0, 8)}
-                  {p.team_number ? ` · الفريق ${p.team_number}` : ""}
-                </small>
-              </button>
-            ))}
-        </div>
-      </PopoverContent>
-    </Popover>
-  );
-}
-function MentorCard({ mentor: m }: { mentor: Mentor }) {
-  const d = useOperations();
-  const qc = useQueryClient();
-  const now = useNow();
-  const [selected, setSelected] = useState(m.selected_participants);
-  const [saving, setSaving] = useState(false);
-  useEffect(() => setSelected(m.selected_participants), [m.updated_at]);
-  const session = d.sessions
-    .filter((s) => s.mentor_id === m.id)
-    .sort((a, b) => b.started_at.localeCompare(a.started_at))[0];
-  const save = async (status: Status, ids = selected) => {
-    const error = validateSession(status, ids.filter(Boolean));
-    if (error) {
-      toast.error(error);
-      return;
-    }
-    setSaving(true);
-    const result = await supabase.rpc("update_mentoring", {
-      _mentor: m.id,
-      _status: status,
-      _participants: ids.filter(Boolean),
-      _expected: m.updated_at,
-    });
-    if (result.error) toast.error(result.error.message);
-    else toast.success("تم حفظ التحديث");
-    await qc.invalidateQueries({ queryKey: ["operations"] });
-    setSaving(false);
-  };
-  return (
-    <section className="panel mentor-card">
-      <div className="mentor-identity">
-        <span className="initial">{m.name.slice(0, 1)}</span>
-        <div>
-          <h3>{m.name}</h3>
-          <small>
-            آخر تحديث{" "}
-            {new Date(m.updated_at).toLocaleTimeString("en-GB", {
-              hour: "2-digit",
-              minute: "2-digit",
-            })}
-          </small>
-        </div>
-        <StatusBadge status={m.status} />
-      </div>
-      <div className="participant-fields">
-        {[0, 1, 2].map((i) => (
-          <ParticipantPicker
-            key={i}
-            label={`المشارك ${i + 1}`}
-            value={selected[i] ?? ""}
-            excluded={selected}
-            disabled={saving || m.status !== "available"}
-            onChange={(v) => {
-              const next = [selected[0] ?? "", selected[1] ?? "", selected[2] ?? ""];
-              next[i] = v;
-              setSelected(next);
-              void save("available", next);
-            }}
-          />
-        ))}
-      </div>
-      <div className="session-controls">
-        <span className="timer">
-          {m.status === "available"
-            ? "00:00:00"
-            : timer(session?.started_at ?? null, session?.ended_at ?? null, now)}
-        </span>
-        <button
-          className="btn-primary"
-          disabled={saving || m.status !== "available"}
-          onClick={() => void save("busy")}
-        >
-          بدء الإرشاد
-        </button>
-        <button
-          className="btn-outline"
-          disabled={saving || m.status !== "busy"}
-          onClick={() => void save("completed")}
-        >
-          إنهاء الإرشاد
-        </button>
-        <button
-          className="btn-outline"
-          disabled={saving || m.status !== "completed"}
-          onClick={() => void save("available", [])}
-        >
-          متاح مجدداً
-        </button>
-      </div>
-    </section>
-  );
-}
 // Room bounds measured on the unchanged 1920 × 1080 floor plan.
-// Percentages stay aligned with the image through resizing, zoom and pan.
 export const COORDS: Record<number, [number, number, number, number]> = {
   7: [11.2738, 62.8906, 4.2460, 16.5365],
   8: [15.6662, 62.8906, 4.3192, 16.5365],
@@ -803,10 +597,10 @@ export const COORDS: Record<number, [number, number, number, number]> = {
   87: [60.6881, 56.3802, 3.6603, 15.8854],
 };
 export function FloorPlanMap({
-  mentors: all,
+  teams: all,
   organizer = false,
 }: {
-  mentors: Mentor[];
+  teams: Participant[];
   organizer?: boolean;
 }) {
   return (
@@ -850,8 +644,8 @@ export function FloorPlanMap({
                   const common = {
                     className: "map-hotspot",
                     style: { left: `${c[0]}%`, top: `${c[1]}%`, width: `${c[2]}%`, height: `${c[3]}%` },
-                    "aria-label": `القاعة ${r}: ${mentors.length} مرشد، ${mentors.filter((m) => m.status === "available").length} متاح، ${mentors.filter((m) => m.status === "busy").length} مشغول، ${mentors.filter((m) => m.status === "completed").length} انتهى`,
-                    title: `القاعة ${r} · ${mentors.length} مرشد`,
+                    "aria-label": `القاعة ${r}: ${mentors.length} فريق`,
+                    title: `القاعة ${r} · ${mentors.length} فريق`,
                   };
                   return organizer ? (
                     <Link key={r} to="/organizer" search={{ room: String(r) }} {...common}>
@@ -867,7 +661,7 @@ export function FloorPlanMap({
         )}
       </TransformWrapper>
       <div className="map-legend">
-        <span>اضغط على رقم القاعة لعرض المرشدين</span>
+        <span>اضغط على رقم القاعة لعرض الفرق</span>
         <span>19 قاعة إرشاد · المخطط الأصلي</span>
       </div>
     </section>
@@ -878,9 +672,9 @@ export function MapView() {
   return (
     <Workspace
       title="الخريطة التفاعلية"
-      description="اضغط على رقم القاعة لعرض المرشدين. يمكنك التكبير والسحب لاستكشاف الموقع."
+      description="اضغط على رقم القاعة لعرض الفرق. يمكنك التكبير والسحب لاستكشاف الموقع."
     >
-      <FloorPlanMap mentors={d.mentors} />
+      <FloorPlanMap teams={d.participants} />
       <div className="notice">
         اسحب للتنقل واستخدم إصبعين للتكبير على الهاتف. يعرض كل رقم القاعة المرتبطة به.
       </div>
