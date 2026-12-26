@@ -18,7 +18,6 @@ import { Route as OrganizerRouteImport } from './routes/organizer'
 import { Route as ParticipantsRouteImport } from './routes/participants'
 import { Route as ReportsRouteImport } from './routes/reports'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
-import { Route as RoomsRouteImport } from './routes/rooms'
 import { Route as UsersRouteImport } from './routes/users'
 import { Route as RoomsRoomRouteImport } from './routes/rooms_.$room'
 
@@ -67,11 +66,6 @@ const ResetPasswordRoute = ResetPasswordRouteImport.update({
   path: '/reset-password',
   getParentRoute: () => rootRouteImport,
 } as any)
-const RoomsRoute = RoomsRouteImport.update({
-  id: '/rooms',
-  path: '/rooms',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const UsersRoute = UsersRouteImport.update({
   id: '/users',
   path: '/users',
@@ -93,7 +87,6 @@ export interface FileRoutesByFullPath {
   '/participants': typeof ParticipantsRoute
   '/reports': typeof ReportsRoute
   '/reset-password': typeof ResetPasswordRoute
-  '/rooms': typeof RoomsRoute
   '/users': typeof UsersRoute
   '/rooms/$room': typeof RoomsRoomRoute
 }
@@ -107,7 +100,6 @@ export interface FileRoutesByTo {
   '/participants': typeof ParticipantsRoute
   '/reports': typeof ReportsRoute
   '/reset-password': typeof ResetPasswordRoute
-  '/rooms': typeof RoomsRoute
   '/users': typeof UsersRoute
   '/rooms/$room': typeof RoomsRoomRoute
 }
@@ -122,7 +114,6 @@ export interface FileRoutesById {
   '/participants': typeof ParticipantsRoute
   '/reports': typeof ReportsRoute
   '/reset-password': typeof ResetPasswordRoute
-  '/rooms': typeof RoomsRoute
   '/users': typeof UsersRoute
   '/rooms_/$room': typeof RoomsRoomRoute
 }
@@ -138,7 +129,6 @@ export interface FileRouteTypes {
     | '/participants'
     | '/reports'
     | '/reset-password'
-    | '/rooms'
     | '/users'
     | '/rooms/$room'
   fileRoutesByTo: FileRoutesByTo
@@ -152,7 +142,6 @@ export interface FileRouteTypes {
     | '/participants'
     | '/reports'
     | '/reset-password'
-    | '/rooms'
     | '/users'
     | '/rooms/$room'
   id:
@@ -166,7 +155,6 @@ export interface FileRouteTypes {
     | '/participants'
     | '/reports'
     | '/reset-password'
-    | '/rooms'
     | '/users'
     | '/rooms_/$room'
   fileRoutesById: FileRoutesById
@@ -181,7 +169,6 @@ export interface RootRouteChildren {
   ParticipantsRoute: typeof ParticipantsRoute
   ReportsRoute: typeof ReportsRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
-  RoomsRoute: typeof RoomsRoute
   UsersRoute: typeof UsersRoute
   RoomsRoomRoute: typeof RoomsRoomRoute
 }
@@ -251,13 +238,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ResetPasswordRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/rooms': {
-      id: '/rooms'
-      path: '/rooms'
-      fullPath: '/rooms'
-      preLoaderRoute: typeof RoomsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/users': {
       id: '/users'
       path: '/users'
@@ -285,7 +265,6 @@ const rootRouteChildren: RootRouteChildren = {
   ParticipantsRoute: ParticipantsRoute,
   ReportsRoute: ReportsRoute,
   ResetPasswordRoute: ResetPasswordRoute,
-  RoomsRoute: RoomsRoute,
   UsersRoute: UsersRoute,
   RoomsRoomRoute: RoomsRoomRoute,
 }

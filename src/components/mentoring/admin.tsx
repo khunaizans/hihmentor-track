@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
   Plus,
@@ -10,6 +10,7 @@ import {
   Users,
   GraduationCap,
 } from "lucide-react";
+import { optimisticWrite, changePerson, refreshState } from "@/lib/store";
 import { supabase } from "@/integrations/supabase/client";
 import { ALL_ROOMS, FLOORS, ROOM_NUMBERS, STATUS_LABELS, asFloor, parseRoomKey, validRoom, matchMentor, type Floor } from "@/lib/mentoring";
 import { MentorCards } from "./mentors";
@@ -87,12 +88,12 @@ export function PeopleView({ kind }: { kind: "mentors" | "participants" }) {
                             toast.error("أنهِ الجلسة قبل إلغاء التفعيل");
                             return;
                           }
-                          const { error } = await supabase
-                            .from(kind)
-                            .update({ active: !p.active })
-                            .eq("id", p.id);
-                          if (error) toast.error("تعذر حفظ التحديث");
-                          else void qc.invalidateQueries({ queryKey: ["operations"] });
+                          try {
+                            await optimisticWrite(qc, changePerson(kind, { ...p, active: !p.active }), async () => {
+                              const { error } = await supabase.from(kind).update({ active: !p.active }).eq("id", p.id);
+                              if (error) throw error;
+                            });
+                          } catch { toast.error("تعذر حفظ التحديث؛ أُعيدت الحالة السابقة"); }
                         }}
                       >
                         {p.active ? "إلغاء التفعيل" : "تفعيل"}
@@ -192,12 +193,13 @@ export function PeopleView({ kind }: { kind: "mentors" | "participants" }) {
                   team_number: team.trim() || null,
                 },
                 edit?.id ?? null,
+                qc,
               );
               if (error) toast.error("تعذر الحفظ. تحقق من الرقم التعريفي والقاعة.");
               else {
                 toast.success("تم الحفظ");
                 setOpen(false);
-                await qc.invalidateQueries({ queryKey: ["operations"] });
+                refreshState(qc);
               }
               setBusy(false);
             }}
@@ -601,14 +603,14 @@ export function ImportView() {
                       failed++;
                       continue;
                     }
-                    const res = await savePerson(kind, r, r.existing);
+                    const res = await savePerson(kind, r, r.existing, qc);
                     if (res.error) failed++;
                     else success++;
                   }
                   setSummary(`تم استيراد ${success} سجل بنجاح · ${failed} سجل فشل أو تم تجاوزه`);
                   setRows([]);
                   setBusy(false);
-                  await qc.invalidateQueries({ queryKey: ["operations"] });
+                  refreshState(qc);
                 }}
               >
                 تأكيد الاستيراد
@@ -712,26 +714,32 @@ async function savePerson(
     team_number: string | null;
   },
   id: string | null,
+  qc: QueryClient,
 ) {
-  if (kind === "mentors") {
-    const payload = {
-      name: row.name,
-      external_id: row.external_id,
-      room_number: validRoom(row.room_number) ? row.room_number : null,
-    };
-    return id
-      ? await supabase.from("mentors").update(payload).eq("id", id)
-      : await supabase.from("mentors").insert(payload);
-  }
+  const personId = id ?? crypto.randomUUID();
+  const current = kind === "mentors"
+    ? qc.getQueryData<{ mentors: Mentor[] }>(["operations"])?.mentors.find((p) => p.id === personId)
+    : qc.getQueryData<{ participants: Participant[] }>(["operations"])?.participants.find((p) => p.id === personId);
   const floor = row.floor ?? "ground";
-  const payload = {
-    name: row.name,
-    external_id: row.external_id,
-    team_number: row.team_number,
-    room_number: validRoom(row.room_number, floor) ? row.room_number : null,
-    floor,
+  const payload = kind === "mentors" ? {
+    name: row.name, external_id: row.external_id, room_number: validRoom(row.room_number) ? row.room_number : null,
+  } : {
+    name: row.name, external_id: row.external_id, team_number: row.team_number,
+    room_number: validRoom(row.room_number, floor) ? row.room_number : null, floor,
   };
-  return id
-    ? await supabase.from("participants").update(payload).eq("id", id)
-    : await supabase.from("participants").insert(payload);
+  const person = { active: true, status: "available", selected_participants: [], expertise: null,
+    expertise_detail: null, updated_at: new Date().toISOString(), mentor_ids: [], first_mentor_id: null,
+    team_number: null, floor, ...current, ...payload, id: personId } as Mentor | Participant;
+  try {
+    await optimisticWrite(qc, changePerson(kind, person), async () => {
+      const mentorPayload = { name: row.name, external_id: row.external_id, room_number: validRoom(row.room_number) ? row.room_number : null };
+      const teamPayload = { name: row.name, external_id: row.external_id, team_number: row.team_number, room_number: validRoom(row.room_number, floor) ? row.room_number : null, floor };
+      const result = kind === "mentors"
+        ? id ? await supabase.from("mentors").update(mentorPayload).eq("id", id) : await supabase.from("mentors").insert(mentorPayload).select("id").single()
+        : id ? await supabase.from("participants").update(teamPayload).eq("id", id) : await supabase.from("participants").insert(teamPayload).select("id").single();
+      if (result.error) throw result.error;
+      if (!id && result.data) person.id = result.data.id;
+    });
+    return { error: null };
+  } catch (error) { return { error }; }
 }

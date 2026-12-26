@@ -4,7 +4,8 @@ import { GraduationCap } from "lucide-react";
 import { toast } from "sonner";
 import { saveAssignmentDone, saveTeamMentor } from "@/lib/organizer";
 import { MENTOR_STEP_LABELS } from "@/lib/mentoring";
-import { operationsOptions, type Assignment, type Mentor, type Participant, type TeamMentor } from "@/lib/operations";
+import { optimisticWrite, changeAssignment } from "@/lib/store";
+import { type Assignment, type Mentor, type Participant, type TeamMentor } from "@/lib/operations";
 import { EmptyState } from "./workspace";
 
 export function MentorCards({
@@ -23,20 +24,12 @@ export function MentorCards({
   const qc = useQueryClient();
   const toggle = useMutation({
     // The organizer's "أنهى مع الفريق" box and this one are the same value.
-    mutationFn: async ({ id, done, teamId, mentorId }: { id: string; done: boolean; teamId?: string; mentorId: string }) => {
-      await saveAssignmentDone(id, done);
-      if (teamId) await saveTeamMentor(teamId, mentorId, { done });
-    },
-    onMutate: ({ id, done }) => {
-      qc.setQueryData(operationsOptions.queryKey, (old) =>
-        old && {
-          ...old,
-          assignments: old.assignments.map((a) => (a.id === id ? { ...a, done } : a)),
-        },
-      );
-    },
+    mutationFn: ({ id, done, teamId, mentorId }: { id: string; done: boolean; teamId?: string; mentorId: string }) =>
+      optimisticWrite(qc, changeAssignment(id, done, mentorId, teamId), async () => {
+        await saveAssignmentDone(id, done);
+        if (teamId) await saveTeamMentor(teamId, mentorId, { done });
+      }),
     onError: (error) => toast.error(error.message),
-    onSettled: () => qc.invalidateQueries({ queryKey: ["operations"] }),
   });
   const teamByCode = new Map(participants.filter((p) => p.active && p.team_number).map((p) => [p.team_number, p]));
   const byMentor = new Map<string, Assignment[]>();

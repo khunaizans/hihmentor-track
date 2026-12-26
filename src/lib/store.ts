@@ -1,0 +1,115 @@
+import { useEffect, useState } from "react";
+import { useQueryClient, type QueryClient } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
+import { mentorState } from "./mentoring";
+import type { Mentor, Participant, Assignment, TeamMentor, Stats } from "./operations";
+
+export type LiveState = { mentors: Mentor[]; participants: Participant[]; progress: TeamMentor[]; assignments?: Assignment[]; stats?: Stats };
+type Change = (state: LiveState) => LiveState;
+const keys = [["operations"], ["organizer"]] as const;
+type Journal = { base: Map<string, LiveState>; pending: Map<symbol, Change>; queue: Promise<unknown> };
+const journals = new WeakMap<QueryClient, Journal>();
+const notices = new WeakMap<QueryClient, () => void>();
+
+export function hasPendingWrites(qc: QueryClient) { return !!journals.get(qc)?.pending.size; }
+export function refreshState(qc: QueryClient) {
+  if (hasPendingWrites(qc)) return;
+  for (const queryKey of keys) {
+    if (qc.getQueryState(queryKey)?.fetchStatus !== "fetching") void qc.invalidateQueries({ queryKey });
+  }
+}
+function render(qc: QueryClient, journal: Journal) {
+  for (const key of keys) {
+    let state = journal.base.get(key[0]);
+    if (!state) continue;
+    for (const change of journal.pending.values()) state = change(state);
+    if (state.stats) {
+      const mentors = state.mentors.filter((m) => m.active);
+      state = { ...state, stats: { ...state.stats, mentors: mentors.length, participants: state.participants.filter((p) => p.active).length,
+        available: mentors.filter((m) => mentorState(m.id, state!.participants) === "available").length,
+        busy: mentors.filter((m) => mentorState(m.id, state!.participants) === "busy").length,
+        completed: mentors.filter((m) => mentorState(m.id, state!.participants) === "completed").length } };
+    }
+    qc.setQueryData(key, state);
+  }
+}
+// Layer pending edits over the last confirmed state. A failed older edit cannot erase a newer edit.
+export async function optimisticWrite<T>(qc: QueryClient, change: Change, write: () => Promise<T>): Promise<T> {
+  let journal = journals.get(qc);
+  if (!journal) { journal = { base: new Map(), pending: new Map(), queue: Promise.resolve() }; journals.set(qc, journal); }
+  const cancellations = keys.map((queryKey) => qc.cancelQueries({ queryKey }));
+  if (!journal.pending.size) {
+    journal.base.clear();
+    for (const key of keys) { const state = qc.getQueryData<LiveState>(key); if (state) journal.base.set(key[0], state); }
+  }
+  const token = Symbol();
+  journal.pending.set(token, change);
+  render(qc, journal);
+  const request = journal.queue.catch(() => {}).then(async () => { await Promise.all(cancellations); return write(); });
+  journal.queue = request;
+  try {
+    const result = await request;
+    for (const [key, state] of journal.base) journal.base.set(key, change(state));
+    return result;
+  } finally {
+    journal.pending.delete(token);
+    render(qc, journal);
+    if (!journal.pending.size) { notices.get(qc)?.(); refreshState(qc); }
+  }
+}
+export function changeTeam(id: string, patch: Partial<Participant>): Change {
+  return (s) => ({ ...s, participants: s.participants.map((p) => p.id === id ? { ...p, ...patch } : p) });
+}
+export function changeProgress(teamId: string, mentorId: string, patch: { started?: boolean; done?: boolean }, code?: string | null): Change {
+  return (s) => {
+    const previous = s.progress.find((p) => p.participant_id === teamId && p.mentor_id === mentorId);
+    const row: TeamMentor = { id: previous?.id ?? `pending-${teamId}-${mentorId}`, participant_id: teamId, mentor_id: mentorId, started: false, done: false, started_at: null, ...previous, ...patch };
+    return { ...s, progress: [...s.progress.filter((p) => p !== previous), row], ...(s.assignments ? { assignments: s.assignments.map((a) => a.mentor_id === mentorId && a.team_code === code && patch.done !== undefined ? { ...a, done: patch.done } : a) } : {}) };
+  };
+}
+export function changeAssignment(id: string, done: boolean, mentorId: string, teamId?: string): Change {
+  return (s) => {
+    const next = teamId ? changeProgress(teamId, mentorId, { done })(s) : s;
+    return { ...next, ...(next.assignments ? { assignments: next.assignments.map((a) => a.id === id ? { ...a, done } : a) } : {}) };
+  };
+}
+export function changePerson(kind: "mentors" | "participants", person: Mentor | Participant): Change {
+  return (s) => kind === "mentors" ? { ...s, mentors: [...s.mentors.filter((p) => p.id !== person.id), person as Mentor] } : { ...s, participants: [...s.participants.filter((p) => p.id !== person.id), person as Participant] };
+}
+
+// React Query remains the store. Realtime is primary; visible-tab polling repairs missed events.
+export function useLiveSync() {
+  const qc = useQueryClient();
+  const [online, setOnline] = useState(false);
+  useEffect(() => {
+    let timer: ReturnType<typeof setInterval> | undefined;
+    let debounce: ReturnType<typeof setTimeout> | undefined;
+    let broadcast: BroadcastChannel | undefined;
+    try { broadcast = new BroadcastChannel("mentoring-state"); } catch { /* browser fallback below */ }
+    const refresh = () => { if (!document.hidden) refreshState(qc); };
+    const schedule = () => { clearTimeout(debounce); debounce = setTimeout(refresh, 50); };
+    const notify = () => {
+      broadcast?.postMessage("changed");
+      try { localStorage.setItem("mentoring-state-signal", crypto.randomUUID()); } catch { /* storage may be blocked */ }
+    };
+    notices.set(qc, notify);
+    if (broadcast) broadcast.onmessage = schedule;
+    const storage = (e: StorageEvent) => { if (e.key === "mentoring-state-signal") schedule(); };
+    const visibility = () => { clearInterval(timer); timer = undefined; if (!document.hidden) { refresh(); timer = setInterval(refresh, 2000); } };
+    const channel = supabase.channel(`state-${crypto.randomUUID()}`);
+    for (const table of ["mentors", "participants", "mentor_assignments", "team_mentors"])
+      for (const event of ["INSERT", "UPDATE"] as const) channel.on("postgres_changes", { event, schema: "public", table }, schedule);
+    channel.subscribe((status) => { setOnline(status === "SUBSCRIBED"); if (status === "SUBSCRIBED") refresh(); });
+    window.addEventListener("focus", refresh);
+    window.addEventListener("online", refresh);
+    window.addEventListener("storage", storage);
+    document.addEventListener("visibilitychange", visibility);
+    visibility();
+    return () => {
+      clearInterval(timer); clearTimeout(debounce); broadcast?.close(); notices.delete(qc);
+      window.removeEventListener("focus", refresh); window.removeEventListener("online", refresh); window.removeEventListener("storage", storage);
+      document.removeEventListener("visibilitychange", visibility); void supabase.removeChannel(channel);
+    };
+  }, [qc]);
+  return online;
+}

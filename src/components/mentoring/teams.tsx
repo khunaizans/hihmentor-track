@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Check, ChevronsUpDown } from "lucide-react";
 import { DUPLICATE_MENTOR, TEAM_STATUS_LABELS, mentorStep, type Floor, type Status } from "@/lib/mentoring";
 import { saveTeam, saveTeamMentor, teamLabel } from "@/lib/organizer";
+import { optimisticWrite, changeTeam, changeProgress } from "@/lib/store";
 import type { Mentor, Participant, TeamMentor } from "@/lib/operations";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Command, CommandInput, CommandList, CommandEmpty, CommandItem } from "@/components/ui/command";
@@ -39,26 +40,18 @@ function TeamCard({ team, mentors, progress, ready }: { team: Participant; mento
   const [message, setMessage] = useState("");
   const [failed, setFailed] = useState(false);
   const mutation = useMutation({
-    mutationFn: (patch: { mentor_ids?: string[]; status?: Status }) => saveTeam(team.id, patch),
+    mutationFn: (patch: { mentor_ids?: string[]; status?: Status }) => optimisticWrite(qc, changeTeam(team.id, { ...patch, ...(patch.mentor_ids ? { mentor_ids: patch.mentor_ids.filter(Boolean) } : {}) }), () => saveTeam(team.id, patch)),
     onMutate: () => { setFailed(false); setMessage("جارٍ الحفظ…"); },
     onSuccess: () => setMessage("تم الحفظ"),
     onError: (error) => { setFailed(true); setMessage(error.message); },
-    onSettled: () => Promise.all([
-      qc.invalidateQueries({ queryKey: ["organizer"] }),
-      qc.invalidateQueries({ queryKey: ["operations"] }),
-    ]),
   });
   // A mentor's own state never changes the team's state, and the other way round.
   const step = useMutation({
     mutationFn: ({ mentorId, patch }: { mentorId: string; patch: { started?: boolean; done?: boolean } }) =>
-      saveTeamMentor(team.id, mentorId, patch, team.team_number),
+      optimisticWrite(qc, changeProgress(team.id, mentorId, patch, team.team_number), () => saveTeamMentor(team.id, mentorId, patch, team.team_number)),
     onMutate: () => { setFailed(false); setMessage("جارٍ الحفظ…"); },
     onSuccess: () => setMessage("تم الحفظ"),
     onError: (error) => { setFailed(true); setMessage(error.message); },
-    onSettled: () => Promise.all([
-      qc.invalidateQueries({ queryKey: ["organizer"] }),
-      qc.invalidateQueries({ queryKey: ["operations"] }),
-    ]),
   });
   const locked = !ready || mutation.isPending || step.isPending;
   return <article className="organizer-mentor" aria-label={`الفريق ${team.name}`}>

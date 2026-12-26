@@ -5,15 +5,17 @@ import { validateMentors, type Status } from "./mentoring";
 
 export const organizerOptions = queryOptions({
   queryKey: ["organizer"],
-  queryFn: async () => {
+  queryFn: async ({ signal }) => {
     const [mentors, participants, progress] = await Promise.all([
       allRows<Mentor>("mentors"),
       allRows<Participant>("participants"),
       allRows<TeamMentor>("team_mentors"),
     ]);
+    signal.throwIfAborted();
     return { mentors, participants, progress };
   },
   staleTime: 10_000,
+  refetchOnWindowFocus: false,
 });
 
 export function teamLabel(participant: Pick<Participant, "name" | "team_number">) {

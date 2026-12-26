@@ -51,7 +51,7 @@ export async function allRows<T>(
 }
 export const operationsOptions = queryOptions({
   queryKey: ["operations"],
-  queryFn: async () => {
+  queryFn: async ({ signal }) => {
     const [mentors, participants, sessions, links, assignments, progress, stats] = await Promise.all([
       allRows<Mentor>("mentors"),
       allRows<Participant>("participants"),
@@ -61,6 +61,7 @@ export const operationsOptions = queryOptions({
       allRows<TeamMentor>("team_mentors"),
       supabase.rpc("dashboard_stats"),
     ]);
+    signal.throwIfAborted();
     if (stats.error) throw stats.error;
     return {
       role: null as "admin" | "organizer" | null,
@@ -74,6 +75,7 @@ export const operationsOptions = queryOptions({
     };
   },
   staleTime: 10_000,
+  refetchOnWindowFocus: false,
 });
 export function meta(title: string) {
   return {

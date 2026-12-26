@@ -35,3 +35,5 @@ use the editor.
 - Operational pages use public RLS policies and column-limited session reads; keep account roles and organizer identity private, without a profile table.
 - Use ExcelJS for XLSX import/export and react-zoom-pan-pinch for the original floor plan, retaining normalized room coordinates.
 - A room is identified by floor plus number (participants.floor + room_number, `FLOORS` in src/lib/mentoring.ts), because room numbers repeat across floors; per-mentor progress with a team lives in team_mentors (started, done), independent of the team's status.
+
+- Use src/lib/store.ts for optimistic writes and shared live synchronization on the existing React Query caches; keep pending edits layered and cancel stale reads so polling cannot overwrite them.

@@ -20,9 +20,9 @@ import {
   Clock,
   Check,
 } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
+import { useLiveSync } from "@/lib/store";
 import { operationsOptions, type Participant } from "@/lib/operations";
-import { ALL_ROOMS, FLOORS, ROOM_NUMBERS, asFloor, STATUS_LABELS, mentorState, mentorStep, MENTOR_STEP_LABELS, roomLabel, type Floor, type Status } from "@/lib/mentoring";
+import { FLOORS, ROOM_NUMBERS, asFloor, STATUS_LABELS, mentorState, mentorStep, MENTOR_STEP_LABELS, roomLabel, type Floor, type Status } from "@/lib/mentoring";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import {
   Select,
@@ -38,7 +38,6 @@ import floorPlan from "@/assets/floor-plan.asset.json";
 import floorPlanFirst from "@/assets/floor-plan-first.asset.json";
 export const NAV = [
   { to: "/", label: "لوحة التحكم", icon: LayoutDashboard },
-  { to: "/rooms", label: "القاعات", icon: DoorOpen },
   { to: "/map", label: "الخريطة التفاعلية", icon: Map },
   { to: "/mentors", label: "المرشدون", icon: GraduationCap },
   { to: "/participants", label: "المشاركون", icon: Users },
@@ -154,41 +153,7 @@ export function Workspace({
 }) {
   const qc = useQueryClient();
   const [menu, setMenu] = useState(false);
-  const [online, setOnline] = useState(false);
-  useEffect(() => {
-    let timeout: ReturnType<typeof setTimeout>;
-    const refresh = () => {
-      clearTimeout(timeout);
-      timeout = setTimeout(() => void qc.invalidateQueries({ queryKey: ["operations"] }), 150);
-    };
-    const channel = supabase
-      .channel(`operations-${crypto.randomUUID()}`)
-      .on(
-        "postgres_changes",
-        { event: "INSERT", schema: "public", table: "mentoring_sessions" },
-        refresh,
-      )
-      .on(
-        "postgres_changes",
-        { event: "UPDATE", schema: "public", table: "mentoring_sessions" },
-        refresh,
-      )
-      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "mentors" }, refresh)
-      .on("postgres_changes", { event: "INSERT", schema: "public", table: "mentors" }, refresh)
-      .on("postgres_changes", { event: "INSERT", schema: "public", table: "participants" }, refresh)
-      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "participants" }, refresh)
-      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "mentor_assignments" }, refresh)
-      .on("postgres_changes", { event: "INSERT", schema: "public", table: "team_mentors" }, refresh)
-      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "team_mentors" }, refresh)
-      .subscribe((status) => {
-        setOnline(status === "SUBSCRIBED");
-        if (status === "SUBSCRIBED") refresh();
-      });
-    return () => {
-      clearTimeout(timeout);
-      void supabase.removeChannel(channel);
-    };
-  }, [qc]);
+  const online = useLiveSync();
   const nav = NAV;
   return (
     <>
@@ -216,7 +181,6 @@ export function Workspace({
               >
                 <n.icon size={20} />
                 <span>{n.label}</span>
-                {n.to === "/rooms" && <em>19</em>}
               </Link>
             ))}
           </nav>
@@ -376,16 +340,6 @@ export function Dashboard() {
         <MentorTracking compact />
       </section>
       <div className="quick-grid">
-        <Link to="/rooms">
-          <span className="quick-icon">
-            <DoorOpen size={23} />
-          </span>
-          <div>
-            <h3>القاعات</h3>
-            <p>الوصول السريع إلى القاعات والمرشدين</p>
-          </div>
-          <ArrowUpLeft size={20} />
-        </Link>
         <Link to="/map">
           <span className="quick-icon">
             <Map size={23} />
@@ -520,50 +474,6 @@ export function EmptyState({
     </div>
   );
 }
-export function RoomsView() {
-  const d = useOperations();
-  const { q, setQ } = useFilters();
-  return (
-    <Workspace
-      title="القاعات"
-      description="اختر القاعة للوصول مباشرة إلى فرقها واختيار المرشدين."
-    >
-      <div className="rooms-toolbar">
-        <SearchField value={q} onChange={setQ} placeholder="ابحث برقم القاعة..." />
-        <Link className="btn-outline" to="/map">
-          <Map size={17} /> عرض الخريطة
-        </Link>
-      </div>
-      <div className="rooms-grid">
-        {ALL_ROOMS.filter((x) => String(x.number).includes(q)).map(({ number: r, floor, key }) => {
-          const mentors = d.participants.filter((m) => m.active && m.room_number === r && m.floor === floor);
-          return (
-            <Link to="/rooms/$room" params={{ room: String(r) }} search={floor === "first" ? { floor } : {}} className="room-card" key={key} aria-label={roomLabel(r, floor)}>
-              <div className="room-card-top">
-                <DoorOpen size={22} />
-                <ChevronLeft size={17} />
-              </div>
-              <span>القاعة · {FLOORS[floor].label}</span>
-              <h2>{r}</h2>
-              <p>{mentors.length} فريق</p>
-              <div className="room-counts">
-                <span className="available-text">
-                  <i />
-                  {mentors.filter((m) => m.status === "available").length} بانتظار
-                </span>
-                <span className="busy-text">
-                  <i />
-                  {mentors.filter((m) => m.status === "busy").length} مع مرشد
-                </span>
-                <span>{mentors.filter((m) => m.status === "completed").length} انتهى</span>
-              </div>
-            </Link>
-          );
-        })}
-      </div>
-    </Workspace>
-  );
-}
 export function RoomView({ room, floor = "ground" }: { room: number; floor?: Floor }) {
   const d = useOperations();
   return (
@@ -571,8 +481,8 @@ export function RoomView({ room, floor = "ground" }: { room: number; floor?: Flo
       title={roomLabel(room, floor)}
       description="فرق القاعة والمرشدون المختارون لكل فريق. تُحفظ جميع التحديثات تلقائياً."
     >
-      <Link to="/rooms" className="back-link">
-        القاعات <ChevronLeft size={15} /> {roomLabel(room, floor)}
+      <Link to="/map" search={floor === "first" ? { floor } : {}} className="back-link">
+        الخريطة التفاعلية <ChevronLeft size={15} /> {roomLabel(room, floor)}
       </Link>
       <section className="panel organizer-room">
         <RoomTeams room={room} floor={floor} participants={d.participants} mentors={d.mentors} progress={d.progress} />

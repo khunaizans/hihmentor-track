@@ -1,4 +1,5 @@
 # Current tasks
-- [x] Three independent mentor states per team; first-starter mark removed; team state separate.
-- [x] Mentors page shows the live state and checkbox per team.
-- [x] First floor added to the map with floor-aware rooms.
+- [x] Remove standalone rooms navigation and route; preserve individual room panels.
+- [x] Verify desktop and mobile sidebar navigation.
+- [x] Add shared optimistic updates, rollback and automatic live synchronization.
+- [x] Verify synchronization, failure recovery and preserved view state.
