@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Check, ChevronsUpDown, Star } from "lucide-react";
-import { DUPLICATE_MENTOR, TEAM_STATUS_LABELS, firstStarter, mentorStep, type Status } from "@/lib/mentoring";
+import { Check, ChevronsUpDown } from "lucide-react";
+import { DUPLICATE_MENTOR, TEAM_STATUS_LABELS, mentorStep, type Floor, type Status } from "@/lib/mentoring";
 import { saveTeam, saveTeamMentor, teamLabel } from "@/lib/organizer";
 import type { Mentor, Participant, TeamMentor } from "@/lib/operations";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -39,7 +39,7 @@ function TeamCard({ team, mentors, progress, ready }: { team: Participant; mento
   const [message, setMessage] = useState("");
   const [failed, setFailed] = useState(false);
   const mutation = useMutation({
-    mutationFn: (patch: { mentor_ids?: string[]; status?: Status; first_mentor_id?: string | null }) => saveTeam(team.id, patch),
+    mutationFn: (patch: { mentor_ids?: string[]; status?: Status }) => saveTeam(team.id, patch),
     onMutate: () => { setFailed(false); setMessage("جارٍ الحفظ…"); },
     onSuccess: () => setMessage("تم الحفظ"),
     onError: (error) => { setFailed(true); setMessage(error.message); },
@@ -48,12 +48,10 @@ function TeamCard({ team, mentors, progress, ready }: { team: Participant; mento
       qc.invalidateQueries({ queryKey: ["operations"] }),
     ]),
   });
-  // A mentor starting moves a waiting team to "مع مرشد" so the two states never disagree.
+  // A mentor's own state never changes the team's state, and the other way round.
   const step = useMutation({
-    mutationFn: async ({ mentorId, patch }: { mentorId: string; patch: { started?: boolean; done?: boolean } }) => {
-      await saveTeamMentor(team.id, mentorId, patch, team.team_number);
-      if (patch.started && team.status === "available") await saveTeam(team.id, { status: "busy" });
-    },
+    mutationFn: ({ mentorId, patch }: { mentorId: string; patch: { started?: boolean; done?: boolean } }) =>
+      saveTeamMentor(team.id, mentorId, patch, team.team_number),
     onMutate: () => { setFailed(false); setMessage("جارٍ الحفظ…"); },
     onSuccess: () => setMessage("تم الحفظ"),
     onError: (error) => { setFailed(true); setMessage(error.message); },
@@ -63,11 +61,10 @@ function TeamCard({ team, mentors, progress, ready }: { team: Participant; mento
     ]),
   });
   const locked = !ready || mutation.isPending || step.isPending;
-  const first = firstStarter(team, progress);
   return <article className="organizer-mentor" aria-label={`الفريق ${team.name}`}>
     <div className="organizer-identity"><span className="initial">{team.name.slice(0, 1)}</span><div><h3>{teamLabel(team)}</h3>
       <span className={`status ${team.status}`}><i />{TEAM_STATUS_LABELS[team.status]}</span></div></div>
-    <div className="organizer-teams">
+    <div className="organizer-block"><h4>حالة المرشدين</h4><div className="organizer-teams">
       {[0, 1, 2].map((i) => { const id = team.mentor_ids[i]; const row = progress.find((r) => r.participant_id === team.id && r.mentor_id === id);
         const state = id ? mentorStep(id, team, progress) : "none"; const name = mentors.find((m) => m.id === id)?.name ?? "";
         return <div className="mentor-slot" key={i}><MentorPicker label={`المرشد ${i + 1}`} value={team.mentor_ids[i] ?? ""} mentors={mentors} disabled={locked}
@@ -84,28 +81,27 @@ function TeamCard({ team, mentors, progress, ready }: { team: Participant; mento
         {id && <div className="mentor-slot-state" role="group" aria-label={`متابعة ${name}`}>
           <button className="mentor-opt none" aria-pressed={state === "none"} disabled={!ready}
             onClick={() => step.mutate({ mentorId: id, patch: { started: false, done: false } })}>لم يبدأ</button>
-          <button className={`mentor-opt started ${first === id ? "first" : ""}`} aria-pressed={state === "started" || state === "first"} disabled={!ready}
-            onClick={() => step.mutate({ mentorId: id, patch: { started: true, done: false } })}>{first === id && <Star size={11} fill="currentColor" aria-hidden />}{first === id ? "بدأ أولًا" : "بدأ"}</button>
+          <button className="mentor-opt started" aria-pressed={state === "started"} disabled={!ready}
+            onClick={() => step.mutate({ mentorId: id, patch: { started: true, done: false } })}>بدأ</button>
           <label className={`mentor-opt done ${row?.done ? "on" : ""}`}><input type="checkbox" checked={row?.done ?? false} disabled={!ready} aria-label={`${name} أنهى الإرشاد مع هذا الفريق`}
             onChange={(e) => step.mutate({ mentorId: id, patch: { done: e.target.checked } })} /><span>أنهى مع الفريق</span></label>
-          {row?.started && first !== id && <button className="mentor-opt make-first" disabled={!ready} aria-label={`تعيين ${name} كأول من بدأ`} onClick={() => mutation.mutate({ first_mentor_id: id })}><Star size={11} aria-hidden />الأول</button>}
         </div>}
         </div>; })}
-    </div>
-    <div className="organizer-statuses" role="group" aria-label="حالة الفريق">
+    </div></div>
+    <div className="organizer-block"><h4>حالة الفريق</h4><div className="organizer-statuses" role="group" aria-label="حالة الفريق">
       {(["available", "busy", "completed"] as const).map((status) => <button key={status}
         className={`organizer-status ${status}`} aria-pressed={team.status === status}
         disabled={locked || team.status === status}
         onClick={() => mutation.mutate({ status })}>{TEAM_STATUS_LABELS[status]}</button>)}
-    </div>
+    </div></div>
     <p className={`organizer-save ${failed ? "save-error" : ""}`} role="status">{message || "تُحفظ التغييرات تلقائياً"}</p>
   </article>;
 }
 
-export function RoomTeams({ room, participants, mentors, progress }: { room: number; participants: Participant[]; mentors: Mentor[]; progress: TeamMentor[] }) {
+export function RoomTeams({ room, floor = "ground", participants, mentors, progress }: { room: number; floor?: Floor; participants: Participant[]; mentors: Mentor[]; progress: TeamMentor[] }) {
   const [ready, setReady] = useState(false);
   useEffect(() => setReady(true), []);
-  const teams = participants.filter((p) => p.active && p.room_number === room);
+  const teams = participants.filter((p) => p.active && p.room_number === room && p.floor === floor);
   if (!teams.length) return <p className="organizer-empty">لا يوجد مشاركون أو فرق في هذه القاعة بعد. أضفهم من صفحة المشاركين مع تحديد القاعة.</p>;
   return <>{teams.map((team) => <TeamCard key={team.id} team={team} mentors={mentors} progress={progress} ready={ready} />)}</>;
 }

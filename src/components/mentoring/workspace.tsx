@@ -22,7 +22,7 @@ import {
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { operationsOptions, type Participant } from "@/lib/operations";
-import { ROOM_NUMBERS, STATUS_LABELS, mentorState, mentorStep, MENTOR_STEP_LABELS, type Status } from "@/lib/mentoring";
+import { ALL_ROOMS, FLOORS, ROOM_NUMBERS, asFloor, STATUS_LABELS, mentorState, mentorStep, MENTOR_STEP_LABELS, roomLabel, type Floor, type Status } from "@/lib/mentoring";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import {
   Select,
@@ -35,6 +35,7 @@ import { RoomTeams } from "./teams";
 import { teamLabel } from "@/lib/organizer";
 import { TransformWrapper, TransformComponent } from "react-zoom-pan-pinch";
 import floorPlan from "@/assets/floor-plan.asset.json";
+import floorPlanFirst from "@/assets/floor-plan-first.asset.json";
 export const NAV = [
   { to: "/", label: "لوحة التحكم", icon: LayoutDashboard },
   { to: "/rooms", label: "القاعات", icon: DoorOpen },
@@ -534,15 +535,15 @@ export function RoomsView() {
         </Link>
       </div>
       <div className="rooms-grid">
-        {ROOM_NUMBERS.filter((r) => String(r).includes(q)).map((r) => {
-          const mentors = d.participants.filter((m) => m.active && m.room_number === r);
+        {ALL_ROOMS.filter((x) => String(x.number).includes(q)).map(({ number: r, floor, key }) => {
+          const mentors = d.participants.filter((m) => m.active && m.room_number === r && m.floor === floor);
           return (
-            <Link to="/rooms/$room" params={{ room: String(r) }} className="room-card" key={r}>
+            <Link to="/rooms/$room" params={{ room: String(r) }} search={floor === "first" ? { floor } : {}} className="room-card" key={key} aria-label={roomLabel(r, floor)}>
               <div className="room-card-top">
                 <DoorOpen size={22} />
                 <ChevronLeft size={17} />
               </div>
-              <span>القاعة</span>
+              <span>القاعة · {FLOORS[floor].label}</span>
               <h2>{r}</h2>
               <p>{mentors.length} فريق</p>
               <div className="room-counts">
@@ -563,18 +564,18 @@ export function RoomsView() {
     </Workspace>
   );
 }
-export function RoomView({ room }: { room: number }) {
+export function RoomView({ room, floor = "ground" }: { room: number; floor?: Floor }) {
   const d = useOperations();
   return (
     <Workspace
-      title={`القاعة ${room}`}
+      title={roomLabel(room, floor)}
       description="فرق القاعة والمرشدون المختارون لكل فريق. تُحفظ جميع التحديثات تلقائياً."
     >
       <Link to="/rooms" className="back-link">
-        القاعات <ChevronLeft size={15} /> القاعة {room}
+        القاعات <ChevronLeft size={15} /> {roomLabel(room, floor)}
       </Link>
       <section className="panel organizer-room">
-        <RoomTeams room={room} participants={d.participants} mentors={d.mentors} progress={d.progress} />
+        <RoomTeams room={room} floor={floor} participants={d.participants} mentors={d.mentors} progress={d.progress} />
       </section>
     </Workspace>
   );
@@ -601,19 +602,35 @@ export const COORDS: Record<number, [number, number, number, number]> = {
   86: [64.4949, 56.3802, 3.6603, 15.8854],
   87: [60.6881, 56.3802, 3.6603, 15.8854],
 };
+// First floor: only the plain numbered rooms, measured on its 1920 × 1080 plan.
+const COORDS_FIRST: Record<number, [number, number, number, number]> = {
+  59: [67.1875, 15.463, 12.2396, 17.1296],
+  63: [79.4271, 15.463, 13.6458, 17.1296],
+  75: [57.2917, 56.6667, 7.5, 15.9259],
+  74: [64.7917, 56.6667, 7.4479, 15.9259],
+  72: [72.2396, 64.0741, 5.2083, 15.2778],
+  71: [77.4479, 64.0741, 5.2083, 15.2778],
+  69: [82.6563, 64.0741, 5.2083, 15.2778],
+  61: [87.8646, 64.0741, 5.2083, 15.2778],
+};
 export function FloorPlanMap({
   teams: all,
   organizer = false,
+  floor = "ground",
 }: {
   teams: Participant[];
   organizer?: boolean;
+  floor?: Floor;
 }) {
+  const coords = floor === "first" ? COORDS_FIRST : COORDS;
+  const floorSearch = floor === "first" ? { floor } : {};
   return (
     <section
       className={`panel map-panel ${organizer ? "organizer-map" : ""}`}
       aria-label="الخريطة التفاعلية"
     >
       <TransformWrapper
+        key={floor}
         minScale={1}
         maxScale={4}
         wheel={{ step: 0.05 }}
@@ -623,6 +640,20 @@ export function FloorPlanMap({
         {({ zoomIn, zoomOut, resetTransform }) => (
           <>
             <div className="map-tools">
+              <div className="floor-switch" role="group" aria-label="اختيار الدور">
+                {(["ground", "first"] as const).map((f) => {
+                  const props = {
+                    className: "btn-outline",
+                    "aria-current": f === floor ? ("true" as const) : undefined,
+                    search: f === "first" ? { floor: f } : {},
+                  };
+                  return organizer ? (
+                    <Link key={f} to="/organizer" {...props}>{FLOORS[f].label}</Link>
+                  ) : (
+                    <Link key={f} to="/map" {...props}>{FLOORS[f].label}</Link>
+                  );
+                })}
+              </div>
               <button className="btn-outline" aria-label="تكبير الخريطة" onClick={() => zoomIn()}>
                 +
               </button>
@@ -636,27 +667,27 @@ export function FloorPlanMap({
             <TransformComponent wrapperStyle={{ width: "100%" }} contentStyle={{ width: "100%" }}>
               <div className="floor-plan">
                 <img
-                  src={floorPlan.url}
-                  alt="مخطط قاعات هاكاثون الابتكار الصحي، الدور الأرضي"
+                  src={floor === "first" ? floorPlanFirst.url : floorPlan.url}
+                  alt={`مخطط قاعات هاكاثون الابتكار الصحي، ${FLOORS[floor].label}`}
                   fetchPriority="high"
                   width={1920}
                   height={1080}
                 />
-                {ROOM_NUMBERS.map((r) => {
-                  const c = COORDS[r];
+                {FLOORS[floor].rooms.map((r) => {
+                  const c = coords[r];
                   if (!c) return null;
-                  const mentors = all.filter((m) => m.active && m.room_number === r);
+                  const mentors = all.filter((m) => m.active && m.room_number === r && m.floor === floor);
                   const common = {
                     className: "map-hotspot",
                     style: { left: `${c[0]}%`, top: `${c[1]}%`, width: `${c[2]}%`, height: `${c[3]}%` },
-                    "aria-label": `القاعة ${r}: ${mentors.length} فريق`,
-                    title: `القاعة ${r} · ${mentors.length} فريق`,
+                    "aria-label": `${roomLabel(r, floor)}: ${mentors.length} فريق`,
+                    title: `${roomLabel(r, floor)} · ${mentors.length} فريق`,
                   };
                   return organizer ? (
-                    <Link key={r} to="/organizer" search={{ room: String(r) }} {...common}>
+                    <Link key={r} to="/organizer" search={{ room: String(r), ...floorSearch }} {...common}>
                     </Link>
                   ) : (
-                    <Link key={r} to="/rooms/$room" params={{ room: String(r) }} {...common}>
+                    <Link key={r} to="/rooms/$room" params={{ room: String(r) }} search={floorSearch} {...common}>
                     </Link>
                   );
                 })}
@@ -667,7 +698,7 @@ export function FloorPlanMap({
       </TransformWrapper>
       <div className="map-legend">
         <span>اضغط على رقم القاعة لعرض الفرق</span>
-        <span>19 قاعة إرشاد · المخطط الأصلي</span>
+        <span>{FLOORS[floor].rooms.length} قاعة إرشاد · {FLOORS[floor].label}</span>
       </div>
     </section>
   );
@@ -679,7 +710,7 @@ export function MapView() {
       title="الخريطة التفاعلية"
       description="اضغط على رقم القاعة لعرض الفرق. يمكنك التكبير والسحب لاستكشاف الموقع."
     >
-      <FloorPlanMap teams={d.participants} />
+      <FloorPlanMap teams={d.participants} floor={asFloor(useSearch({ strict: false }).floor)} />
       <div className="notice">
         اسحب للتنقل واستخدم إصبعين للتكبير على الهاتف. يعرض كل رقم القاعة المرتبطة به.
       </div>

@@ -22,7 +22,7 @@ export function teamLabel(participant: Pick<Participant, "name" | "team_number">
     : participant.name;
 }
 
-export async function saveTeam(id: string, patch: { mentor_ids?: string[]; status?: Status; first_mentor_id?: string | null },
+export async function saveTeam(id: string, patch: { mentor_ids?: string[]; status?: Status },
 ) {
   const next = { ...patch };
   if (patch.mentor_ids) {

@@ -1709,10 +1709,8 @@ footer i {
 .mentor-opt { display: inline-flex; align-items: center; justify-content: center; gap: 4px; flex: 1 1 auto; min-height: 36px; padding: 4px 9px; border: 1px solid var(--border); border-radius: 7px; font-size: 11px; white-space: nowrap; cursor: pointer; background: var(--card); color: var(--muted-foreground); }
 .mentor-opt.none[aria-pressed="true"] { background: var(--muted); color: var(--foreground); border-color: var(--foreground); font-weight: 600; }
 .mentor-opt.started[aria-pressed="true"] { background: var(--warning-soft); color: var(--warning); border-color: var(--warning); font-weight: 600; }
-.mentor-opt.started.first[aria-pressed="true"] { background: var(--success); color: #fff; border-color: var(--success); }
 .mentor-opt.done.on { background: var(--info-soft); color: var(--info); border-color: var(--info); font-weight: 600; }
 .mentor-opt.done input { width: 15px; height: 15px; accent-color: var(--info); cursor: pointer; }
-.mentor-opt.make-first { flex: 0 0 auto; }
 .mentor-team-state { font-style: normal; font-size: 10px; padding: 2px 7px; border-radius: 5px; margin-inline-start: auto; white-space: nowrap; background: var(--muted); color: var(--muted-foreground); }
 .mentor-team-state.started { background: var(--warning-soft); color: var(--warning); }
 .mentor-team-state.done { background: var(--info-soft); color: var(--info); }
@@ -1765,3 +1763,18 @@ footer i {
 .mentor-card input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--primary); flex-shrink: 0; }
 .mentor-none { color: var(--muted-foreground); font-size: 0.85rem; }
 .mentor-card .row-actions { margin-top: auto; }
+
+/* Team card: mentors' states and the team's own state are separate blocks. */
+.organizer-mentor { grid-template-columns: minmax(130px, 1fr) minmax(0, 3.4fr); align-items: start; }
+.organizer-block { grid-column: 2; min-width: 0; display: flex; flex-direction: column; gap: 7px; }
+.organizer-block h4 { font-size: 11px; font-weight: 600; color: var(--muted-foreground); }
+.organizer-save { grid-column: 2; }
+.map-tools { flex-wrap: wrap; }
+.floor-switch { display: flex; gap: 4px; margin-inline-end: auto; }
+.floor-switch a[aria-current="true"] { background: var(--primary); color: var(--primary-foreground); border-color: var(--primary); }
+@media (max-width: 760px) {
+  .organizer-mentor { grid-template-columns: minmax(0, 1fr); }
+  .organizer-block, .organizer-save { grid-column: 1 / -1; }
+  .floor-switch { width: 100%; }
+  .floor-switch a { flex: 1; justify-content: center; min-height: 44px; }
+}

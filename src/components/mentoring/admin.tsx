@@ -11,7 +11,7 @@ import {
   GraduationCap,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import { ROOM_NUMBERS, STATUS_LABELS, validRoom, matchMentor } from "@/lib/mentoring";
+import { ALL_ROOMS, FLOORS, ROOM_NUMBERS, STATUS_LABELS, asFloor, parseRoomKey, validRoom, matchMentor, type Floor } from "@/lib/mentoring";
 import { MentorCards } from "./mentors";
 import {
   Workspace,
@@ -52,7 +52,7 @@ export function PeopleView({ kind }: { kind: "mentors" | "participants" }) {
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
   const [external, setExternal] = useState("");
-  const [room, setRoom] = useState("7");
+  const [room, setRoom] = useState("ground-7");
   const [team, setTeam] = useState("");
   const [busy, setBusy] = useState(false);
   const mentor = kind === "mentors";
@@ -74,7 +74,7 @@ export function PeopleView({ kind }: { kind: "mentors" | "participants" }) {
                           setEdit(p);
                           setName(p.name);
                           setExternal(p.external_id ?? "");
-                          setRoom(p.room_number ? String(p.room_number) : "");
+                          setRoom(p.room_number ? `${"floor" in p ? asFloor(p.floor) : "ground"}-${p.room_number}` : "");
                           setTeam("team_number" in p ? (p.team_number ?? "") : "");
                           setOpen(true);
                         }}
@@ -152,7 +152,7 @@ export function PeopleView({ kind }: { kind: "mentors" | "participants" }) {
                   </td>
                   <td>{p.external_id ?? p.id.slice(0, 8)}</td>
                   <td>{"team_number" in p ? (p.team_number ?? "—") : p.room_number}</td>
-                  {"team_number" in p && <td>{p.room_number ?? "—"}</td>}
+                  {"team_number" in p && <td>{p.room_number ? `${p.room_number} · ${FLOORS[asFloor(p.floor)].short}` : "—"}</td>}
                   <td>{p.active ? "نشط" : "غير نشط"}</td>
                   <td>
                     {actions(p)}
@@ -187,7 +187,8 @@ export function PeopleView({ kind }: { kind: "mentors" | "participants" }) {
                 {
                   name: name.trim(),
                   external_id: external.trim() || null,
-                  room_number: Number(room),
+                  room_number: parseRoomKey(room)?.number ?? NaN,
+                  floor: parseRoomKey(room)?.floor ?? "ground",
                   team_number: team.trim() || null,
                 },
                 edit?.id ?? null,
@@ -221,7 +222,7 @@ export function PeopleView({ kind }: { kind: "mentors" | "participants" }) {
                   label="رقم القاعة"
                   options={[
                     { value: "all", label: "بدون قاعة" },
-                    ...ROOM_NUMBERS.map((r) => ({ value: String(r), label: `القاعة ${r}` })),
+                    ...ALL_ROOMS.map((r) => ({ value: r.key, label: `القاعة ${r.number} · ${FLOORS[r.floor].label}` })),
                   ]}
                 />
               </>
@@ -405,6 +406,7 @@ type ImportRow = {
   name: string;
   external_id: string | null;
   room_number: number;
+  floor: Floor;
   team_number: string | null;
   error: string;
   existing: string | null;
@@ -422,7 +424,7 @@ export function ImportView() {
     exportExcel(
       k === "mentors"
         ? [{ "اسم المرشد": "", "رقم القاعة": "", "الرقم التعريفي": "" }]
-        : [{ "اسم المشارك": "", "الرقم التعريفي": "", "رقم الفريق": "", "رقم القاعة": "" }],
+        : [{ "اسم المشارك": "", "الرقم التعريفي": "", "رقم الفريق": "", "رقم القاعة": "", "الدور": "" }],
       k === "mentors" ? "قالب المرشدين" : "قالب المشاركين",
     );
   return (
@@ -442,7 +444,7 @@ export function ImportView() {
                 <p>
                   {k === "mentors"
                     ? "اسم المرشد، رقم القاعة، الرقم التعريفي"
-                    : "اسم المشارك، الرقم التعريفي، رقم الفريق، رقم القاعة"}
+                    : "اسم المشارك، الرقم التعريفي، رقم الفريق، رقم القاعة، الدور (الأرضي أو الأول)"}
                 </p>
               </div>
               <button
@@ -509,23 +511,25 @@ export function ImportView() {
                     const name = text(mentor ? "اسم المرشد" : "اسم المشارك");
                     const external = text("الرقم التعريفي") || null;
                     const room = Number(text("رقم القاعة"));
+                    const floor: Floor = /أول|first|^1$/i.test(text("الدور")) ? "first" : "ground";
                     const people = mentor ? d.mentors : d.participants;
                     const existing = external
                       ? (people.find((p) => p.external_id === external)?.id ?? null)
                       : null;
                     const key = external
                       ? `id:${external}`
-                      : `name:${name}:room:${room}:team:${text("رقم الفريق")}`;
+                      : `name:${name}:room:${floor}-${room}:team:${text("رقم الفريق")}`;
                     const duplicate = seen.has(key);
                     seen.add(key);
                     parsed.push({
                       name,
                       external_id: external,
                       room_number: room,
+                      floor,
                       team_number: text("رقم الفريق") || null,
                       error: !name
                         ? "الاسم مطلوب"
-                        : text("رقم القاعة") && !validRoom(room)
+                        : text("رقم القاعة") && !validRoom(room, mentor ? "ground" : floor)
                           ? "رقم القاعة غير صالح"
                           : duplicate
                             ? "صف مكرر في الملف"
@@ -704,6 +708,7 @@ async function savePerson(
     name: string;
     external_id: string | null;
     room_number: number;
+    floor?: Floor;
     team_number: string | null;
   },
   id: string | null,
@@ -718,11 +723,13 @@ async function savePerson(
       ? await supabase.from("mentors").update(payload).eq("id", id)
       : await supabase.from("mentors").insert(payload);
   }
+  const floor = row.floor ?? "ground";
   const payload = {
     name: row.name,
     external_id: row.external_id,
     team_number: row.team_number,
-    room_number: validRoom(row.room_number) ? row.room_number : null,
+    room_number: validRoom(row.room_number, floor) ? row.room_number : null,
+    floor,
   };
   return id
     ? await supabase.from("participants").update(payload).eq("id", id)

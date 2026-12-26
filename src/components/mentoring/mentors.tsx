@@ -55,7 +55,14 @@ export function MentorCards({
     <div className="mentor-grid">
       {mentors.map((m) => {
         const teams = (byMentor.get(m.id) ?? []).sort((a, b) => a.slot - b.slot);
-        const done = teams.filter((t) => t.done || progress.some((r) => r.done && r.mentor_id === m.id && r.participant_id === teamByCode.get(t.team_code)?.id)).length;
+        const view = teams.map((t) => {
+          const team = teamByCode.get(t.team_code);
+          const row = team && progress.find((r) => r.participant_id === team.id && r.mentor_id === m.id);
+          // The organizer's value wins once it exists, so both pages always show the same thing.
+          const isDone = row ? row.done : t.done;
+          return { t, team, isDone, state: isDone ? ("done" as const) : row?.started ? ("started" as const) : ("none" as const) };
+        });
+        const done = view.filter((v) => v.isDone).length;
         return (
           <article key={m.id} className={`mentor-card ${m.active ? "" : "inactive"}`} aria-label={m.name}>
             <header>
@@ -73,11 +80,7 @@ export function MentorCards({
             </header>
             {teams.length ? (
               <ul>
-                {teams.map((t) => {
-                  const team = teamByCode.get(t.team_code);
-                  const row = team && progress.find((r) => r.participant_id === team.id && r.mentor_id === m.id);
-                  const isDone = t.done || !!row?.done;
-                  const state = isDone ? "done" : row?.started ? "started" : "none";
+                {view.map(({ t, team, isDone, state }) => {
                   return (
                     <li key={t.id}>
                       <label className={isDone ? "done" : ""}>

@@ -185,6 +185,7 @@ export type Database = {
           active: boolean
           external_id: string | null
           first_mentor_id: string | null
+          floor: string
           id: string
           mentor_ids: string[]
           name: string
@@ -197,6 +198,7 @@ export type Database = {
           active?: boolean
           external_id?: string | null
           first_mentor_id?: string | null
+          floor?: string
           id?: string
           mentor_ids?: string[]
           name: string
@@ -208,6 +210,7 @@ export type Database = {
           active?: boolean
           external_id?: string | null
           first_mentor_id?: string | null
+          floor?: string
           id?: string
           mentor_ids?: string[]
           name?: string

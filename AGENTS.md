@@ -34,3 +34,4 @@ use the editor.
 - Store mentoring operations in Lovable Cloud; a team's room, chosen mentors and status live on its participants row, and mentor state is derived from them (the old session tables and update_mentoring RPC are retired history, kept but unused). Each mentor's assigned teams and follow-up checkmarks are rows in mentor_assignments (one per mentor and slot), so one checkbox saves without rewriting the mentor.
 - Operational pages use public RLS policies and column-limited session reads; keep account roles and organizer identity private, without a profile table.
 - Use ExcelJS for XLSX import/export and react-zoom-pan-pinch for the original floor plan, retaining normalized room coordinates.
+- A room is identified by floor plus number (participants.floor + room_number, `FLOORS` in src/lib/mentoring.ts), because room numbers repeat across floors; per-mentor progress with a team lives in team_mentors (started, done), independent of the team's status.
