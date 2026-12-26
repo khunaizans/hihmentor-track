@@ -50,6 +50,13 @@
       "when": 1798262104490,
       "tag": "0006_participants_rooms_and_mentors",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798263411219,
+      "tag": "0007_mentor_team_assignments",
+      "breakpoints": true
     }
   ]
 }

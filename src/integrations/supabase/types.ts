@@ -47,6 +47,39 @@ export type Database = {
           },
         ]
       }
+      mentor_assignments: {
+        Row: {
+          done: boolean
+          id: string
+          mentor_id: string
+          slot: number
+          team_code: string
+        }
+        ComputedFields: never
+        Insert: {
+          done?: boolean
+          id?: string
+          mentor_id: string
+          slot: number
+          team_code: string
+        }
+        Update: {
+          done?: boolean
+          id?: string
+          mentor_id?: string
+          slot?: number
+          team_code?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "mentor_assignments_mentor_id_fkey"
+            columns: ["mentor_id"]
+            isOneToOne: false
+            referencedRelation: "mentors"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       mentoring_sessions: {
         Row: {
           duration_seconds: number | null
@@ -102,6 +135,8 @@ export type Database = {
       mentors: {
         Row: {
           active: boolean
+          expertise: string | null
+          expertise_detail: string | null
           external_id: string | null
           id: string
           name: string
@@ -113,6 +148,8 @@ export type Database = {
         ComputedFields: never
         Insert: {
           active?: boolean
+          expertise?: string | null
+          expertise_detail?: string | null
           external_id?: string | null
           id?: string
           name: string
@@ -123,6 +160,8 @@ export type Database = {
         }
         Update: {
           active?: boolean
+          expertise?: string | null
+          expertise_detail?: string | null
           external_id?: string | null
           id?: string
           name?: string
