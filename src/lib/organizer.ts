@@ -14,12 +14,11 @@ export const organizerOptions = queryOptions({
   refetchOnWindowFocus: false,
 });
 
-export const LOCKED = "أدخل رمز التعديل أولًا";
-// Editing needs the shared code: a refused save asks for it instead of failing silently.
+export const LOCKED = "التعديل من الواجهة غير متاح";
+// Editing stays protected on the server; the public UI has no unlock control.
 function settle<T extends { ok: boolean; reason?: string }>(result: T) {
   if (result.ok) return result;
   if (result.reason === "locked") {
-    if (typeof window !== "undefined") window.dispatchEvent(new Event("edit-locked"));
     throw new Error(LOCKED);
   }
   throw new Error("تعذر الحفظ؛ أعد المحاولة");

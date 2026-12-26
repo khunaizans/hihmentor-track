@@ -11,7 +11,6 @@ import {
   ChartNoAxesCombined,
   ShieldCheck,
   Activity,
-  ArrowUpLeft,
   Search,
   ChevronLeft,
   Menu,
@@ -339,18 +338,6 @@ export function Dashboard() {
         </div>
         <MentorTracking compact />
       </section>
-      <div className="quick-grid">
-        <Link to="/map">
-          <span className="quick-icon">
-            <Map size={23} />
-          </span>
-          <div>
-            <h3>الخريطة التفاعلية</h3>
-            <p>استكشف موقع القاعات في الهاكاثون</p>
-          </div>
-          <ArrowUpLeft size={20} />
-        </Link>
-      </div>
     </Workspace>
   );
 }

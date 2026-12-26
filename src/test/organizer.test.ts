@@ -35,12 +35,8 @@ describe("team mentor selections", () => {
     await saveTeamMentor("team", "m1", { done: true }, "HIH-229");
     expect(server.saveTeamMentorFn).toHaveBeenCalledWith({ data: { participantId: "team", mentorId: "m1", done: true, teamCode: "HIH-229" } });
   });
-  it("asks for the edit code when a save is refused as locked", async () => {
+  it("reports a locked save without showing an edit-code prompt", async () => {
     server.setActiveFn.mockResolvedValueOnce({ ok: false, reason: "locked" } as never);
-    const asked = vi.fn();
-    window.addEventListener("edit-locked", asked);
     await expect(setPersonActive("mentors", "m1", false)).rejects.toThrow(LOCKED);
-    expect(asked).toHaveBeenCalledTimes(1);
-    window.removeEventListener("edit-locked", asked);
   });
 });
