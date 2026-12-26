@@ -184,6 +184,7 @@ export type Database = {
         Row: {
           active: boolean
           external_id: string | null
+          first_mentor_id: string | null
           id: string
           mentor_ids: string[]
           name: string
@@ -195,6 +196,7 @@ export type Database = {
         Insert: {
           active?: boolean
           external_id?: string | null
+          first_mentor_id?: string | null
           id?: string
           mentor_ids?: string[]
           name: string
@@ -205,6 +207,7 @@ export type Database = {
         Update: {
           active?: boolean
           external_id?: string | null
+          first_mentor_id?: string | null
           id?: string
           mentor_ids?: string[]
           name?: string
@@ -213,6 +216,13 @@ export type Database = {
           team_number?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "participants_first_mentor_id_fkey"
+            columns: ["first_mentor_id"]
+            isOneToOne: false
+            referencedRelation: "mentors"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "participants_room_number_fkey"
             columns: ["room_number"]
@@ -271,6 +281,49 @@ export type Database = {
             columns: ["session_id"]
             isOneToOne: false
             referencedRelation: "mentoring_sessions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      team_mentors: {
+        Row: {
+          done: boolean
+          id: string
+          mentor_id: string
+          participant_id: string
+          started: boolean
+          started_at: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          done?: boolean
+          id?: string
+          mentor_id: string
+          participant_id: string
+          started?: boolean
+          started_at?: string | null
+        }
+        Update: {
+          done?: boolean
+          id?: string
+          mentor_id?: string
+          participant_id?: string
+          started?: boolean
+          started_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "team_mentors_mentor_id_fkey"
+            columns: ["mentor_id"]
+            isOneToOne: false
+            referencedRelation: "mentors"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "team_mentors_participant_id_fkey"
+            columns: ["participant_id"]
+            isOneToOne: false
+            referencedRelation: "participants"
             referencedColumns: ["id"]
           },
         ]

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { validateMentors, mentorState, validRoom, matchMentor } from "../lib/mentoring";
+import { validateMentors, mentorState, validRoom, matchMentor, firstStarter, mentorStep } from "../lib/mentoring";
 describe("mentoring operating rules", () => {
   it("allows zero to three different mentors per team", () => {
     for (const ids of [[], ["a"], ["a", "b"], ["a", "b", "c"]])
@@ -26,5 +26,25 @@ describe("mentoring operating rules", () => {
     expect(matchMentor(mentor, teams, "M001")).toBe(true);
     expect(matchMentor(mentor, teams, "HIH-999")).toBe(false);
     expect(matchMentor(mentor, teams, "")).toBe(true);
+  });
+  const team = { id: "t", mentor_ids: ["a", "b", "c"], first_mentor_id: null as string | null };
+  const row = (mentor_id: string, started_at: string | null, done = false) => ({
+    participant_id: "t", mentor_id, started: started_at !== null, started_at, done,
+  });
+  it("marks the mentor who started earliest as the only first starter", () => {
+    const rows = [row("a", "2026-12-26T10:05:00Z"), row("b", "2026-12-26T10:01:00Z"), row("c", null)];
+    expect(firstStarter(team, rows)).toBe("b");
+    expect(mentorStep("b", team, rows)).toBe("first");
+    expect(mentorStep("a", team, rows)).toBe("started");
+    expect(mentorStep("c", team, rows)).toBe("none");
+  });
+  it("lets the organizer pick the first starter by hand, only among mentors who started", () => {
+    const rows = [row("a", "2026-12-26T10:05:00Z"), row("b", "2026-12-26T10:01:00Z")];
+    expect(firstStarter({ ...team, first_mentor_id: "a" }, rows)).toBe("a");
+    expect(firstStarter({ ...team, first_mentor_id: "c" }, rows)).toBe("b");
+    expect(firstStarter(team, [])).toBeNull();
+  });
+  it("shows a mentor as finished once the done box is ticked", () => {
+    expect(mentorStep("a", team, [row("a", "2026-12-26T10:05:00Z", true)])).toBe("done");
   });
 });

@@ -1703,6 +1703,17 @@ footer i {
 .organizer-teams .participant-picker { min-width: 0; min-height: 44px; width: 100%; gap: 6px; }
 .organizer-teams .participant-picker span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .organizer-teams .participant-picker svg { flex-shrink: 0; }
+.organizer-teams { align-items: start; }
+.mentor-slot { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.mentor-slot-state { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 11px; }
+.mentor-step { display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px; border-radius: 5px; white-space: nowrap; background: var(--muted); color: var(--muted-foreground); }
+.mentor-step.started { background: var(--warning-soft); color: var(--warning); }
+.mentor-step.first { background: var(--success); color: #fff; font-weight: 600; }
+.mentor-step.done { background: var(--info-soft); color: var(--info); }
+.mentor-step-btn { display: inline-flex; align-items: center; gap: 3px; min-height: 32px; padding: 4px 9px; border: 1px solid var(--border); border-radius: 6px; font-size: 11px; white-space: nowrap; }
+.mentor-step-btn.start { background: var(--primary); color: var(--primary-foreground); border-color: var(--primary); }
+.mentor-done { display: inline-flex; align-items: center; gap: 5px; min-height: 32px; margin-inline-start: auto; cursor: pointer; white-space: nowrap; }
+.mentor-done input { width: 16px; height: 16px; accent-color: var(--primary); }
 .organizer-statuses { display: flex; gap: 4px; flex-wrap: wrap; }
 .organizer-status { padding: 9px 10px; min-height: 44px; border: 1px solid var(--border); border-radius: 7px; font-size: 11px; white-space: nowrap; }
 .organizer-status[aria-pressed="true"] { background: var(--accent); color: var(--primary); border-color: var(--primary); opacity: 1; }

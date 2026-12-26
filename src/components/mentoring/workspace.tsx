@@ -22,7 +22,7 @@ import {
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { operationsOptions, type Participant } from "@/lib/operations";
-import { ROOM_NUMBERS, STATUS_LABELS, mentorState, type Status } from "@/lib/mentoring";
+import { ROOM_NUMBERS, STATUS_LABELS, mentorState, mentorStep, MENTOR_STEP_LABELS, type Status } from "@/lib/mentoring";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import {
   Select,
@@ -177,6 +177,8 @@ export function Workspace({
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "participants" }, refresh)
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "participants" }, refresh)
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "mentor_assignments" }, refresh)
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "team_mentors" }, refresh)
+      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "team_mentors" }, refresh)
       .subscribe((status) => {
         setOnline(status === "SUBSCRIBED");
         if (status === "SUBSCRIBED") refresh();
@@ -457,7 +459,7 @@ export function MentorTracking({ compact = false }: { compact?: boolean }) {
                   <td>
                     {d.participants
                       .filter((p) => p.active && p.mentor_ids.includes(m.id))
-                      .map(teamLabel)
+                      .map((p) => `${teamLabel(p)} (${MENTOR_STEP_LABELS[mentorStep(m.id, p, d.progress)]})`)
                       .join("، ") || "—"}
                   </td>
                   <td>
@@ -572,7 +574,7 @@ export function RoomView({ room }: { room: number }) {
         القاعات <ChevronLeft size={15} /> القاعة {room}
       </Link>
       <section className="panel organizer-room">
-        <RoomTeams room={room} participants={d.participants} mentors={d.mentors} />
+        <RoomTeams room={room} participants={d.participants} mentors={d.mentors} progress={d.progress} />
       </section>
     </Workspace>
   );

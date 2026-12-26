@@ -3,10 +3,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const backend = vi.hoisted(() => {
   const eq = vi.fn(async () => ({ error: null }));
   const update = vi.fn(() => ({ eq }));
-  return { from: vi.fn(() => ({ update })), update, eq };
+  const upsert = vi.fn(async () => ({ error: null }));
+  return { from: vi.fn(() => ({ update, upsert })), update, upsert, eq };
 });
 vi.mock("@/integrations/supabase/client", () => ({ supabase: backend }));
-import { saveTeam, teamLabel, saveAssignmentDone } from "../lib/organizer";
+import { saveTeam, teamLabel, saveAssignmentDone, saveTeamMentor } from "../lib/organizer";
 
 describe("team mentor selections", () => {
   beforeEach(() => vi.clearAllMocks());
@@ -32,5 +33,13 @@ describe("team mentor selections", () => {
     expect(backend.from).toHaveBeenCalledWith("mentor_assignments");
     expect(backend.update).toHaveBeenCalledWith({ done: true });
     expect(backend.eq).toHaveBeenCalledWith("id", "a1");
+  });
+  it("stores that a mentor finished with a team, per mentor and team", async () => {
+    await saveTeamMentor("team", "m1", { done: true });
+    expect(backend.from).toHaveBeenCalledWith("team_mentors");
+    expect(backend.upsert).toHaveBeenCalledWith(
+      { participant_id: "team", mentor_id: "m1", done: true },
+      { onConflict: "participant_id,mentor_id" },
+    );
   });
 });

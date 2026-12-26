@@ -24,7 +24,7 @@ export function OrganizerPage() {
       }, 150);
     };
     const channel = supabase.channel(`organizer-${crypto.randomUUID()}`);
-    for (const table of ["mentors", "participants"])
+    for (const table of ["mentors", "participants", "team_mentors"])
       for (const event of ["INSERT", "UPDATE"] as const)
         channel.on("postgres_changes", { event, schema: "public", table }, refresh);
     channel.subscribe((state) => { setOnline(state === "SUBSCRIBED"); if (state === "SUBSCRIBED") refresh(); });
@@ -37,7 +37,7 @@ export function OrganizerPage() {
     </header>
     {room ? <section className="panel organizer-room" aria-label={`القاعة ${room}`}>
       <div className="organizer-room-heading"><h2>القاعة <b dir="ltr">{room}</b></h2><Link className="btn-outline" to="/organizer" search={{}}><Map size={16} />العودة إلى الخريطة</Link></div>
-      <RoomTeams room={room} participants={data.participants} mentors={data.mentors} />
+      <RoomTeams room={room} participants={data.participants} mentors={data.mentors} progress={data.progress} />
     </section> : <FloorPlanMap teams={data.participants} organizer />}
   </main>;
 }

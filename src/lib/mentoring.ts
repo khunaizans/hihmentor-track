@@ -44,3 +44,37 @@ export function matchMentor(
 export function validRoom(value: number) {
   return ROOM_NUMBERS.includes(value);
 }
+
+// Progress of one chosen mentor with one team.
+export type TeamMentorRow = {
+  participant_id: string;
+  mentor_id: string;
+  started: boolean;
+  started_at: string | null;
+  done: boolean;
+};
+type TeamRef = { id: string; mentor_ids: string[]; first_mentor_id: string | null };
+export type MentorStep = "none" | "started" | "first" | "done";
+export const MENTOR_STEP_LABELS: Record<MentorStep, string> = {
+  none: "لم يبدأ",
+  started: "بدأ",
+  first: "بدأ أولًا",
+  done: "انتهى",
+};
+// Only one mentor per team is "first": the one the organizer picked by hand,
+// otherwise whoever started earliest among the team's chosen mentors.
+export function firstStarter(team: TeamRef, rows: TeamMentorRow[]): string | null {
+  const started = rows.filter(
+    (r) => r.participant_id === team.id && r.started && team.mentor_ids.includes(r.mentor_id),
+  );
+  if (team.first_mentor_id && started.some((r) => r.mentor_id === team.first_mentor_id))
+    return team.first_mentor_id;
+  const time = (r: TeamMentorRow) => (r.started_at ? Date.parse(r.started_at) : Infinity);
+  return [...started].sort((a, b) => time(a) - time(b))[0]?.mentor_id ?? null;
+}
+export function mentorStep(mentorId: string, team: TeamRef, rows: TeamMentorRow[]): MentorStep {
+  const row = rows.find((r) => r.participant_id === team.id && r.mentor_id === mentorId);
+  if (row?.done) return "done";
+  if (!row?.started) return "none";
+  return firstStarter(team, rows) === mentorId ? "first" : "started";
+}

@@ -71,6 +71,13 @@
       "when": 1798263968916,
       "tag": "0009_limit_assignment_privileges",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798271058651,
+      "tag": "0010_team_mentor_progress",
+      "breakpoints": true
     }
   ]
 }
