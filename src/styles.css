@@ -1778,3 +1778,31 @@ footer i {
   .floor-switch { width: 100%; }
   .floor-switch a { flex: 1; justify-content: center; min-height: 44px; }
 }
+
+/* Edit code: a small fixed control; viewing stays open, editing needs the code. */
+.edit-gate {
+  position: fixed;
+  inset-block-end: 14px;
+  inset-inline-end: 14px;
+  z-index: 40;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 8px 14px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--foreground);
+  font-size: 13px;
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.12);
+  cursor: pointer;
+}
+.edit-gate[data-unlocked="true"] {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+.edit-gate-error {
+  color: var(--destructive);
+  font-size: 13px;
+}

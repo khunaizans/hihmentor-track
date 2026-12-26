@@ -77,7 +77,23 @@ export function changePerson(kind: "mentors" | "participants", person: Mentor | 
   return (s) => kind === "mentors" ? { ...s, mentors: [...s.mentors.filter((p) => p.id !== person.id), person as Mentor] } : { ...s, participants: [...s.participants.filter((p) => p.id !== person.id), person as Participant] };
 }
 
-// React Query remains the store. Realtime is primary; visible-tab polling repairs missed events.
+// One doorbell channel per tab: the database rings it, with no row data, after every change.
+const rings = new Set<() => void>();
+const statuses = new Set<(up: boolean) => void>();
+let bellUp = false;
+let bellJoined = false;
+function listenBell(ring: () => void, status: (up: boolean) => void) {
+  rings.add(ring); statuses.add(status);
+  if (!bellJoined) {
+    bellJoined = true;
+    supabase.channel("mentoring-state")
+      .on("broadcast", { event: "changed" }, () => rings.forEach((f) => f()))
+      .subscribe((state) => { bellUp = state === "SUBSCRIBED"; statuses.forEach((f) => f(bellUp)); });
+  } else if (bellUp) status(true);
+  return () => { rings.delete(ring); statuses.delete(status); };
+}
+
+// React Query remains the store. The doorbell is primary; visible-tab polling repairs missed rings.
 export function useLiveSync() {
   const qc = useQueryClient();
   const [online, setOnline] = useState(false);
@@ -96,10 +112,7 @@ export function useLiveSync() {
     if (broadcast) broadcast.onmessage = schedule;
     const storage = (e: StorageEvent) => { if (e.key === "mentoring-state-signal") schedule(); };
     const visibility = () => { clearInterval(timer); timer = undefined; if (!document.hidden) { refresh(); timer = setInterval(refresh, 2000); } };
-    const channel = supabase.channel(`state-${crypto.randomUUID()}`);
-    for (const table of ["mentors", "participants", "mentor_assignments", "team_mentors"])
-      for (const event of ["INSERT", "UPDATE"] as const) channel.on("postgres_changes", { event, schema: "public", table }, schedule);
-    channel.subscribe((status) => { setOnline(status === "SUBSCRIBED"); if (status === "SUBSCRIBED") refresh(); });
+    const stopBell = listenBell(schedule, (up) => { setOnline(up); if (up) refresh(); });
     window.addEventListener("focus", refresh);
     window.addEventListener("online", refresh);
     window.addEventListener("storage", storage);
@@ -108,7 +121,7 @@ export function useLiveSync() {
     return () => {
       clearInterval(timer); clearTimeout(debounce); broadcast?.close(); notices.delete(qc);
       window.removeEventListener("focus", refresh); window.removeEventListener("online", refresh); window.removeEventListener("storage", storage);
-      document.removeEventListener("visibilitychange", visibility); void supabase.removeChannel(channel);
+      document.removeEventListener("visibilitychange", visibility); stopBell();
     };
   }, [qc]);
   return online;

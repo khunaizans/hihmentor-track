@@ -99,6 +99,13 @@
       "when": 1798273173070,
       "tag": "0013_remove_public_links_read",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1798273431055,
+      "tag": "0014_protect_edits_with_access_code",
+      "breakpoints": true
     }
   ]
 }

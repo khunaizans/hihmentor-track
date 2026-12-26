@@ -32,8 +32,8 @@ use the editor.
 # Architecture
 - Use TanStack Start file routes with shared operational views; route loaders hydrate React Query for consistent initial data.
 - Store mentoring operations in Lovable Cloud; a team's room, chosen mentors and status live on its participants row, and mentor state is derived from them (the old session tables and update_mentoring RPC are retired history, kept but unused). Each mentor's assigned teams and follow-up checkmarks are rows in mentor_assignments (one per mentor and slot), so one checkbox saves without rewriting the mentor.
-- Operational pages use public RLS policies and column-limited session reads; keep account roles and organizer identity private, without a profile table.
+- Operational tables are closed to the public key: pages read through server functions (src/lib/state.functions.ts, public by design) and every write goes through `whenUnlocked` in src/lib/access.server.ts, which requires the shared edit code session; never add anon policies or grants back. Keep account roles and organizer identity private, without a profile table.
 - Use ExcelJS for XLSX import/export and react-zoom-pan-pinch for the original floor plan, retaining normalized room coordinates.
 - A room is identified by floor plus number (participants.floor + room_number, `FLOORS` in src/lib/mentoring.ts), because room numbers repeat across floors; per-mentor progress with a team lives in team_mentors (started, done), independent of the team's status.
 
-- Use src/lib/store.ts for optimistic writes and shared live synchronization on the existing React Query caches; keep pending edits layered and cancel stale reads so polling cannot overwrite them.
+- Use src/lib/store.ts for optimistic writes and shared live synchronization on the existing React Query caches; keep pending edits layered and cancel stale reads so polling cannot overwrite them. Live updates come from a data-free database doorbell broadcast (topic `mentoring-state`), not table subscriptions, because browsers cannot read the tables.

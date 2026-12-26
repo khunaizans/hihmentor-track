@@ -11,6 +11,7 @@ import {
   GraduationCap,
 } from "lucide-react";
 import { optimisticWrite, changePerson, refreshState } from "@/lib/store";
+import { setPersonActive, savePersonRemote, LOCKED } from "@/lib/organizer";
 import { supabase } from "@/integrations/supabase/client";
 import { ALL_ROOMS, FLOORS, ROOM_NUMBERS, STATUS_LABELS, asFloor, parseRoomKey, validRoom, matchMentor, type Floor } from "@/lib/mentoring";
 import { MentorCards } from "./mentors";
@@ -90,10 +91,9 @@ export function PeopleView({ kind }: { kind: "mentors" | "participants" }) {
                           }
                           try {
                             await optimisticWrite(qc, changePerson(kind, { ...p, active: !p.active }), async () => {
-                              const { error } = await supabase.from(kind).update({ active: !p.active }).eq("id", p.id);
-                              if (error) throw error;
+                              await setPersonActive(kind, p.id, !p.active);
                             });
-                          } catch { toast.error("تعذر حفظ التحديث؛ أُعيدت الحالة السابقة"); }
+                          } catch (error) { toast.error(error instanceof Error && error.message === LOCKED ? LOCKED : "تعذر حفظ التحديث؛ أُعيدت الحالة السابقة"); }
                         }}
                       >
                         {p.active ? "إلغاء التفعيل" : "تفعيل"}
@@ -195,7 +195,7 @@ export function PeopleView({ kind }: { kind: "mentors" | "participants" }) {
                 edit?.id ?? null,
                 qc,
               );
-              if (error) toast.error("تعذر الحفظ. تحقق من الرقم التعريفي والقاعة.");
+              if (error) toast.error(error instanceof Error && error.message === LOCKED ? LOCKED : "تعذر الحفظ. تحقق من الرقم التعريفي والقاعة.");
               else {
                 toast.success("تم الحفظ");
                 setOpen(false);
@@ -732,13 +732,9 @@ async function savePerson(
     team_number: null, floor, ...current, ...payload, id: personId } as Mentor | Participant;
   try {
     await optimisticWrite(qc, changePerson(kind, person), async () => {
-      const mentorPayload = { name: row.name, external_id: row.external_id, room_number: validRoom(row.room_number) ? row.room_number : null };
-      const teamPayload = { name: row.name, external_id: row.external_id, team_number: row.team_number, room_number: validRoom(row.room_number, floor) ? row.room_number : null, floor };
-      const result = kind === "mentors"
-        ? id ? await supabase.from("mentors").update(mentorPayload).eq("id", id) : await supabase.from("mentors").insert(mentorPayload).select("id").single()
-        : id ? await supabase.from("participants").update(teamPayload).eq("id", id) : await supabase.from("participants").insert(teamPayload).select("id").single();
-      if (result.error) throw result.error;
-      if (!id && result.data) person.id = result.data.id;
+      const saved = await savePersonRemote(kind, id, { name: row.name, external_id: row.external_id,
+        room_number: Number.isFinite(row.room_number) ? row.room_number : null, floor, team_number: row.team_number });
+      if (!id) person.id = saved;
     });
     return { error: null };
   } catch (error) { return { error }; }

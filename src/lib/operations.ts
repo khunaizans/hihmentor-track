@@ -1,5 +1,5 @@
 import { queryOptions } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
+import { getOperationsState } from "./state.functions";
 import type { Tables } from "@/integrations/supabase/types";
 export type Mentor = Tables<"mentors">;
 export type Participant = Tables<"participants">;
@@ -30,48 +30,18 @@ export const emptyStats: Stats = {
   per_room: [],
   durations: [],
 };
-export async function allRows<T>(
-  table: "mentors" | "participants" | "mentoring_sessions" | "session_participants" | "mentor_assignments" | "team_mentors",
-) {
-  const rows: T[] = [];
-  let offset = 0;
-  for (;;) {
-    const { data, error } = await supabase
-      .from(table)
-      .select(table === "mentoring_sessions" ? "id,mentor_id,mentor_name,room_number,started_at,ended_at,duration_seconds" : "*")
-      .order(table === "session_participants" ? "session_id" : "id")
-      .order(table === "session_participants" ? "participant_id" : "id")
-      .range(offset, offset + 499);
-    if (error) throw error;
-    if (!data?.length) break;
-    rows.push(...((data as unknown as Record<string, unknown>[]).map((row) => table === "mentoring_sessions" ? { ...row, organizer_id: "", organizer_email: "" } : row) as T[]));
-    offset += data.length;
-  }
-  return rows;
-}
 export const operationsOptions = queryOptions({
   queryKey: ["operations"],
   queryFn: async ({ signal }) => {
-    const [mentors, participants, sessions, links, assignments, progress, stats] = await Promise.all([
-      allRows<Mentor>("mentors"),
-      allRows<Participant>("participants"),
-      allRows<Session>("mentoring_sessions"),
-      allRows<Tables<"session_participants">>("session_participants"),
-      allRows<Assignment>("mentor_assignments"),
-      allRows<TeamMentor>("team_mentors"),
-      supabase.rpc("dashboard_stats"),
-    ]);
+    const state = await getOperationsState();
     signal.throwIfAborted();
-    if (stats.error) throw stats.error;
     return {
       role: null as "admin" | "organizer" | null,
-      mentors,
-      participants,
-      sessions,
-      links,
-      assignments,
-      progress,
-      stats: stats.data as unknown as Stats,
+      ...state,
+      // Retired session history: kept empty so older views keep rendering.
+      sessions: [] as Session[],
+      links: [] as Tables<"session_participants">[],
+      stats: state.stats as unknown as Stats,
     };
   },
   staleTime: 10_000,

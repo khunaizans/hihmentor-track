@@ -12,6 +12,7 @@ import { useEffect, type ReactNode } from "react";
 
 import { filterSearch } from "@/lib/operations";
 import { Toaster } from "@/components/ui/sonner";
+import { EditGate } from "@/components/mentoring/edit-gate";
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 
@@ -128,6 +129,7 @@ function RootComponent() {
     <QueryClientProvider client={queryClient}>
       {/* Required: nested routes render here. Removing <Outlet /><Toaster richColors position="top-center" dir="rtl"/> breaks all child routes. */}
       <Outlet />
+      <EditGate />
       <Toaster richColors position="top-center" dir="rtl" />
     </QueryClientProvider>
   );

@@ -1,59 +1,46 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const backend = vi.hoisted(() => {
-  const chain: { eq: ReturnType<typeof vi.fn>; then: (r: (v: { error: null }) => unknown) => unknown } = {
-    eq: vi.fn(() => chain),
-    then: (r) => r({ error: null }),
+const server = vi.hoisted(() => {
+  const ok = async () => ({ ok: true as const });
+  return {
+    getOrganizerState: vi.fn(), saveTeamFn: vi.fn(ok), saveAssignmentDoneFn: vi.fn(ok), saveTeamMentorFn: vi.fn(ok),
+    setActiveFn: vi.fn(ok), savePersonFn: vi.fn(async () => ({ ok: true as const, id: "new" })),
   };
-  const eq = chain.eq;
-  const update = vi.fn(() => ({ eq }));
-  const upsert = vi.fn(async () => ({ error: null }));
-  return { from: vi.fn(() => ({ update, upsert })), update, upsert, eq };
 });
-vi.mock("@/integrations/supabase/client", () => ({ supabase: backend }));
-import { saveTeam, teamLabel, saveAssignmentDone, saveTeamMentor } from "../lib/organizer";
+vi.mock("@/lib/state.functions", () => server);
+import { saveTeam, teamLabel, saveAssignmentDone, saveTeamMentor, setPersonActive, LOCKED } from "../lib/organizer";
 
 describe("team mentor selections", () => {
   beforeEach(() => vi.clearAllMocks());
   it("saves the chosen mentors on the team, skipping empty fields", async () => {
     await saveTeam("team", { mentor_ids: ["m1", "", "m2"] });
-    expect(backend.from).toHaveBeenCalledWith("participants");
-    expect(backend.update).toHaveBeenCalledWith({ mentor_ids: ["m1", "m2"] });
-    expect(backend.eq).toHaveBeenCalledWith("id", "team");
+    expect(server.saveTeamFn).toHaveBeenCalledWith({ data: { id: "team", mentor_ids: ["m1", "m2"] } });
   });
   it("refuses the same mentor twice for one team", async () => {
     await expect(saveTeam("team", { mentor_ids: ["m1", "m1"] })).rejects.toThrow("مختار مسبقاً");
-    expect(backend.update).not.toHaveBeenCalled();
+    expect(server.saveTeamFn).not.toHaveBeenCalled();
   });
   it("saves a status change without touching the mentors", async () => {
     await saveTeam("team", { status: "busy" });
-    expect(backend.update).toHaveBeenCalledWith({ status: "busy" });
+    expect(server.saveTeamFn).toHaveBeenCalledWith({ data: { id: "team", status: "busy" } });
   });
   it("shows the stored team number with its participant", () => {
     expect(teamLabel({ name: "سارة", team_number: "12" })).toBe("الفريق 12 · سارة");
   });
   it("stores a team's follow-up checkmark for its mentor", async () => {
     await saveAssignmentDone("a1", true);
-    expect(backend.from).toHaveBeenCalledWith("mentor_assignments");
-    expect(backend.update).toHaveBeenCalledWith({ done: true });
-    expect(backend.eq).toHaveBeenCalledWith("id", "a1");
+    expect(server.saveAssignmentDoneFn).toHaveBeenCalledWith({ data: { id: "a1", done: true } });
   });
-  it("stores that a mentor finished with a team, per mentor and team", async () => {
-    await saveTeamMentor("team", "m1", { done: true });
-    expect(backend.from).toHaveBeenCalledWith("team_mentors");
-    expect(backend.upsert).toHaveBeenCalledWith(
-      { participant_id: "team", mentor_id: "m1", done: true },
-      { onConflict: "participant_id,mentor_id" },
-    );
-  });
-  it("keeps the mentors page checkbox on the same value as the organizer's", async () => {
+  it("sends the team code so the mentors page checkbox follows the organizer's", async () => {
     await saveTeamMentor("team", "m1", { done: true }, "HIH-229");
-    expect(backend.update).toHaveBeenCalledWith({ done: true });
-    expect(backend.eq).toHaveBeenCalledWith("mentor_id", "m1");
-    expect(backend.eq).toHaveBeenCalledWith("team_code", "HIH-229");
+    expect(server.saveTeamMentorFn).toHaveBeenCalledWith({ data: { participantId: "team", mentorId: "m1", done: true, teamCode: "HIH-229" } });
   });
-  it("returns a mentor to not started without touching the mentors page", async () => {
-    await saveTeamMentor("team", "m1", { started: false }, "HIH-229");
-    expect(backend.update).not.toHaveBeenCalled();
+  it("asks for the edit code when a save is refused as locked", async () => {
+    server.setActiveFn.mockResolvedValueOnce({ ok: false, reason: "locked" } as never);
+    const asked = vi.fn();
+    window.addEventListener("edit-locked", asked);
+    await expect(setPersonActive("mentors", "m1", false)).rejects.toThrow(LOCKED);
+    expect(asked).toHaveBeenCalledTimes(1);
+    window.removeEventListener("edit-locked", asked);
   });
 });

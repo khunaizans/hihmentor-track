@@ -288,6 +288,25 @@ export type Database = {
           },
         ]
       }
+      sign_in_attempts: {
+        Row: {
+          attempts: number
+          key: string
+          window_start: string
+        }
+        ComputedFields: never
+        Insert: {
+          attempts: number
+          key: string
+          window_start?: string
+        }
+        Update: {
+          attempts?: number
+          key?: string
+          window_start?: string
+        }
+        Relationships: []
+      }
       team_mentors: {
         Row: {
           done: boolean
@@ -371,10 +390,15 @@ export type Database = {
           user_id: string
         }[]
       }
+      return_sign_in_attempt: { Args: { _key: string }; Returns: undefined }
       server_clock: { Args: Record<PropertyKey, never>; Returns: string }
       set_user_role: {
         Args: { _role: Database["public"]["Enums"]["app_role"]; _user: string }
         Returns: undefined
+      }
+      take_sign_in_attempt: {
+        Args: { _key: string; _limit: number; _window: string }
+        Returns: boolean
       }
       update_mentoring: {
         Args: {

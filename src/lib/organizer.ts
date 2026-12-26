@@ -1,22 +1,29 @@
 import { queryOptions } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
-import { allRows, type Mentor, type Participant, type TeamMentor } from "./operations";
-import { validateMentors, type Status } from "./mentoring";
+import type { Participant } from "./operations";
+import { validateMentors, type Floor, type Status } from "./mentoring";
+import { getOrganizerState, saveTeamFn, saveAssignmentDoneFn, saveTeamMentorFn, setActiveFn, savePersonFn } from "./state.functions";
 
 export const organizerOptions = queryOptions({
   queryKey: ["organizer"],
   queryFn: async ({ signal }) => {
-    const [mentors, participants, progress] = await Promise.all([
-      allRows<Mentor>("mentors"),
-      allRows<Participant>("participants"),
-      allRows<TeamMentor>("team_mentors"),
-    ]);
+    const state = await getOrganizerState();
     signal.throwIfAborted();
-    return { mentors, participants, progress };
+    return state;
   },
   staleTime: 10_000,
   refetchOnWindowFocus: false,
 });
+
+export const LOCKED = "أدخل رمز التعديل أولًا";
+// Editing needs the shared code: a refused save asks for it instead of failing silently.
+function settle<T extends { ok: boolean; reason?: string }>(result: T) {
+  if (result.ok) return result;
+  if (result.reason === "locked") {
+    if (typeof window !== "undefined") window.dispatchEvent(new Event("edit-locked"));
+    throw new Error(LOCKED);
+  }
+  throw new Error("تعذر الحفظ؛ أعد المحاولة");
+}
 
 export function teamLabel(participant: Pick<Participant, "name" | "team_number">) {
   return participant.team_number
@@ -24,8 +31,7 @@ export function teamLabel(participant: Pick<Participant, "name" | "team_number">
     : participant.name;
 }
 
-export async function saveTeam(id: string, patch: { mentor_ids?: string[]; status?: Status },
-) {
+export async function saveTeam(id: string, patch: { mentor_ids?: string[]; status?: Status }) {
   const next = { ...patch };
   if (patch.mentor_ids) {
     const ids = patch.mentor_ids.filter(Boolean);
@@ -33,13 +39,11 @@ export async function saveTeam(id: string, patch: { mentor_ids?: string[]; statu
     if (problem) throw new Error(problem);
     next.mentor_ids = ids;
   }
-  const { error } = await supabase.from("participants").update(next).eq("id", id);
-  if (error) throw new Error("تعذر الحفظ؛ أعد المحاولة");
+  settle(await saveTeamFn({ data: { id, ...next } }));
 }
 
 export async function saveAssignmentDone(id: string, done: boolean) {
-  const { error } = await supabase.from("mentor_assignments").update({ done }).eq("id", id);
-  if (error) throw new Error("تعذر الحفظ؛ أعد المحاولة");
+  settle(await saveAssignmentDoneFn({ data: { id, done } }));
 }
 
 // One mentor's progress with one team: whether they started and whether they finished.
@@ -49,20 +53,18 @@ export async function saveTeamMentor(
   patch: { started?: boolean; done?: boolean },
   teamCode?: string | null,
 ) {
-  const { error } = await supabase
-    .from("team_mentors")
-    .upsert(
-      { participant_id: participantId, mentor_id: mentorId, ...patch },
-      { onConflict: "participant_id,mentor_id" },
-    );
-  if (error) throw new Error("تعذر الحفظ؛ أعد المحاولة");
-  // Keep the mentors page checkbox for this mentor and team on the same value.
-  if (patch.done !== undefined && teamCode) {
-    const synced = await supabase
-      .from("mentor_assignments")
-      .update({ done: patch.done })
-      .eq("mentor_id", mentorId)
-      .eq("team_code", teamCode);
-    if (synced.error) throw new Error("تعذر الحفظ؛ أعد المحاولة");
-  }
+  settle(await saveTeamMentorFn({ data: { participantId, mentorId, ...patch, ...(teamCode ? { teamCode } : {}) } }));
+}
+
+export async function setPersonActive(kind: "mentors" | "participants", id: string, active: boolean) {
+  settle(await setActiveFn({ data: { kind, id, active } }));
+}
+
+export async function savePersonRemote(
+  kind: "mentors" | "participants",
+  id: string | null,
+  row: { name: string; external_id: string | null; room_number: number | null; floor?: Floor; team_number: string | null },
+) {
+  const result = settle(await savePersonFn({ data: { kind, id, ...row } }));
+  return (result as { id: string }).id;
 }
