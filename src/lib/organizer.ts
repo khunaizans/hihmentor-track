@@ -32,3 +32,8 @@ export async function saveTeam(id: string, patch: { mentor_ids?: string[]; statu
   const { error } = await supabase.from("participants").update(next).eq("id", id);
   if (error) throw new Error("تعذر الحفظ؛ أعد المحاولة");
 }
+
+export async function saveAssignmentDone(id: string, done: boolean) {
+  const { error } = await supabase.from("mentor_assignments").update({ done }).eq("id", id);
+  if (error) throw new Error("تعذر الحفظ؛ أعد المحاولة");
+}

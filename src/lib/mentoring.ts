@@ -28,6 +28,19 @@ export function mentorState(
   if (mine.some((t) => t.status === "completed")) return "completed";
   return "available";
 }
+export const MAX_MENTOR_TEAMS = 5;
+// Mentors page search: by mentor name, mentor ID or an assigned team number.
+export function matchMentor(
+  mentor: { name: string; external_id: string | null },
+  teams: string[],
+  q: string,
+) {
+  const needle = q.trim().toLowerCase();
+  if (!needle) return true;
+  return [mentor.name, mentor.external_id ?? "", ...teams].some((v) =>
+    v.toLowerCase().includes(needle),
+  );
+}
 export function validRoom(value: number) {
   return ROOM_NUMBERS.includes(value);
 }

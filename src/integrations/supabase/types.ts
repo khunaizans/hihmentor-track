@@ -140,7 +140,7 @@ export type Database = {
           external_id: string | null
           id: string
           name: string
-          room_number: number
+          room_number: number | null
           selected_participants: string[]
           status: Database["public"]["Enums"]["mentor_status"]
           updated_at: string
@@ -153,7 +153,7 @@ export type Database = {
           external_id?: string | null
           id?: string
           name: string
-          room_number: number
+          room_number?: number | null
           selected_participants?: string[]
           status?: Database["public"]["Enums"]["mentor_status"]
           updated_at?: string
@@ -165,7 +165,7 @@ export type Database = {
           external_id?: string | null
           id?: string
           name?: string
-          room_number?: number
+          room_number?: number | null
           selected_participants?: string[]
           status?: Database["public"]["Enums"]["mentor_status"]
           updated_at?: string

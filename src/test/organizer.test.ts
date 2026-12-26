@@ -6,7 +6,7 @@ const backend = vi.hoisted(() => {
   return { from: vi.fn(() => ({ update })), update, eq };
 });
 vi.mock("@/integrations/supabase/client", () => ({ supabase: backend }));
-import { saveTeam, teamLabel } from "../lib/organizer";
+import { saveTeam, teamLabel, saveAssignmentDone } from "../lib/organizer";
 
 describe("team mentor selections", () => {
   beforeEach(() => vi.clearAllMocks());
@@ -26,5 +26,11 @@ describe("team mentor selections", () => {
   });
   it("shows the stored team number with its participant", () => {
     expect(teamLabel({ name: "سارة", team_number: "12" })).toBe("الفريق 12 · سارة");
+  });
+  it("stores a team's follow-up checkmark for its mentor", async () => {
+    await saveAssignmentDone("a1", true);
+    expect(backend.from).toHaveBeenCalledWith("mentor_assignments");
+    expect(backend.update).toHaveBeenCalledWith({ done: true });
+    expect(backend.eq).toHaveBeenCalledWith("id", "a1");
   });
 });

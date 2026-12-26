@@ -176,6 +176,7 @@ export function Workspace({
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "mentors" }, refresh)
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "participants" }, refresh)
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "participants" }, refresh)
+      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "mentor_assignments" }, refresh)
       .subscribe((status) => {
         setOnline(status === "SUBSCRIBED");
         if (status === "SUBSCRIBED") refresh();
@@ -451,7 +452,7 @@ export function MentorTracking({ compact = false }: { compact?: boolean }) {
                     </span>
                   </td>
                   <td>
-                    <span className="room-number">{m.room_number}</span>
+                    <span className="room-number">{m.room_number ?? "—"}</span>
                   </td>
                   <td>
                     {d.participants
@@ -463,13 +464,15 @@ export function MentorTracking({ compact = false }: { compact?: boolean }) {
                     <StatusBadge status={mentorState(m.id, d.participants)} />
                   </td>
                   <td>
-                    <Link
-                      aria-label={`فتح القاعة ${m.room_number}`}
-                      to="/rooms/$room"
-                      params={{ room: String(m.room_number) }}
-                    >
-                      <ChevronLeft size={16} />
-                    </Link>
+                    {m.room_number && (
+                      <Link
+                        aria-label={`فتح القاعة ${m.room_number}`}
+                        to="/rooms/$room"
+                        params={{ room: String(m.room_number) }}
+                      >
+                        <ChevronLeft size={16} />
+                      </Link>
+                    )}
                   </td>
                 </tr>
               );

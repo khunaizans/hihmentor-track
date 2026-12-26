@@ -11,7 +11,8 @@ import {
   GraduationCap,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import { ROOM_NUMBERS, STATUS_LABELS, validRoom } from "@/lib/mentoring";
+import { ROOM_NUMBERS, STATUS_LABELS, validRoom, matchMentor } from "@/lib/mentoring";
+import { MentorCards } from "./mentors";
 import {
   Workspace,
   useOperations,
@@ -56,60 +57,16 @@ export function PeopleView({ kind }: { kind: "mentors" | "participants" }) {
   const [busy, setBusy] = useState(false);
   const mentor = kind === "mentors";
   const title = mentor ? "المرشدون" : "المشاركون";
-  const list = (mentor ? d.mentors : d.participants).filter((p) => p.name.includes(q));
-  return (
-    <Workspace
-      title={title}
-      description={
-        mentor
-          ? "إدارة المرشدين وتوزيعهم على القاعات ومتابعة حالاتهم."
-          : "إدارة المشاركين وبيانات فرقهم ومتابعة رحلتهم في الإرشاد."
-      }
-    >
-      <>
-        <div className="rooms-toolbar">
-          <SearchField
-            value={q}
-            onChange={setQ}
-            placeholder={`ابحث عن ${mentor ? "مرشد" : "مشارك"}...`}
-          />
-          <button
-            className="btn-primary"
-            onClick={() => {
-              setEdit(null);
-              setName("");
-              setExternal("");
-              setTeam("");
-              setRoom(mentor ? "7" : "");
-              setOpen(true);
-            }}
-          >
-            <Plus size={17} /> إضافة {mentor ? "مرشد" : "مشارك"}
-          </button>
-        </div>
-        <section className="panel table-scroll">
-          <table>
-            <thead>
-              <tr>
-                <th>الاسم</th>
-                <th>الرقم التعريفي</th>
-                <th>{mentor ? "القاعة" : "الفريق"}</th>
-                {!mentor && <th>القاعة</th>}
-                <th>الحالة</th>
-                <th>الإجراءات</th>
-              </tr>
-            </thead>
-            <tbody>
-              {list.map((p) => (
-                <tr key={p.id}>
-                  <td>
-                    <strong>{p.name}</strong>
-                  </td>
-                  <td>{p.external_id ?? p.id.slice(0, 8)}</td>
-                  <td>{"team_number" in p ? (p.team_number ?? "—") : p.room_number}</td>
-                  {"team_number" in p && <td>{p.room_number ?? "—"}</td>}
-                  <td>{p.active ? "نشط" : "غير نشط"}</td>
-                  <td>
+  const list = mentor
+    ? d.mentors.filter((m) =>
+        matchMentor(
+          m,
+          d.assignments.filter((a) => a.mentor_id === m.id).map((a) => a.team_code),
+          q,
+        ),
+      )
+    : d.participants.filter((p) => p.name.includes(q));
+  const actions = (p: Mentor | Participant) => (
                     <div className="row-actions">
                       <button
                         aria-label={`تعديل ${p.name}`}
@@ -141,6 +98,64 @@ export function PeopleView({ kind }: { kind: "mentors" | "participants" }) {
                         {p.active ? "إلغاء التفعيل" : "تفعيل"}
                       </button>
                     </div>
+  );
+  return (
+    <Workspace
+      title={title}
+      description={
+        mentor
+          ? "المرشدون وأفرقتهم المعيّنة؛ علّم الفريق عند اكتمال متابعته."
+          : "إدارة المشاركين وبيانات فرقهم ومتابعة رحلتهم في الإرشاد."
+      }
+    >
+      <>
+        <div className="rooms-toolbar">
+          <SearchField
+            value={q}
+            onChange={setQ}
+            placeholder={mentor ? "ابحث باسم المرشد أو رقم الفريق..." : "ابحث عن مشارك..."}
+          />
+          <button
+            className="btn-primary"
+            onClick={() => {
+              setEdit(null);
+              setName("");
+              setExternal("");
+              setTeam("");
+              setRoom("");
+              setOpen(true);
+            }}
+          >
+            <Plus size={17} /> إضافة {mentor ? "مرشد" : "مشارك"}
+          </button>
+        </div>
+        {mentor ? (
+          <MentorCards mentors={list as Mentor[]} assignments={d.assignments} actions={actions} />
+        ) : (
+        <section className="panel table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>الاسم</th>
+                <th>الرقم التعريفي</th>
+                <th>{mentor ? "القاعة" : "الفريق"}</th>
+                {!mentor && <th>القاعة</th>}
+                <th>الحالة</th>
+                <th>الإجراءات</th>
+              </tr>
+            </thead>
+            <tbody>
+              {list.map((p) => (
+                <tr key={p.id}>
+                  <td>
+                    <strong>{p.name}</strong>
+                  </td>
+                  <td>{p.external_id ?? p.id.slice(0, 8)}</td>
+                  <td>{"team_number" in p ? (p.team_number ?? "—") : p.room_number}</td>
+                  {"team_number" in p && <td>{p.room_number ?? "—"}</td>}
+                  <td>{p.active ? "نشط" : "غير نشط"}</td>
+                  <td>
+                    {actions(p)}
                   </td>
                 </tr>
               ))}
@@ -154,6 +169,7 @@ export function PeopleView({ kind }: { kind: "mentors" | "participants" }) {
             />
           )}
         </section>
+        )}
       </>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent dir="rtl">
@@ -193,14 +209,7 @@ export function PeopleView({ kind }: { kind: "mentors" | "participants" }) {
               الرقم التعريفي
               <input value={external} onChange={(e) => setExternal(e.target.value)} />
             </label>
-            {mentor ? (
-              <FilterSelect
-                value={room}
-                onChange={setRoom}
-                label="رقم القاعة"
-                options={ROOM_NUMBERS.map((r) => ({ value: String(r), label: `القاعة ${r}` }))}
-              />
-            ) : (
+            {mentor ? null : (
               <>
                 <label>
                   رقم الفريق
@@ -516,7 +525,7 @@ export function ImportView() {
                       team_number: text("رقم الفريق") || null,
                       error: !name
                         ? "الاسم مطلوب"
-                        : (mentor || text("رقم القاعة")) && !validRoom(room)
+                        : text("رقم القاعة") && !validRoom(room)
                           ? "رقم القاعة غير صالح"
                           : duplicate
                             ? "صف مكرر في الملف"
@@ -700,7 +709,11 @@ async function savePerson(
   id: string | null,
 ) {
   if (kind === "mentors") {
-    const payload = { name: row.name, external_id: row.external_id, room_number: row.room_number };
+    const payload = {
+      name: row.name,
+      external_id: row.external_id,
+      room_number: validRoom(row.room_number) ? row.room_number : null,
+    };
     return id
       ? await supabase.from("mentors").update(payload).eq("id", id)
       : await supabase.from("mentors").insert(payload);

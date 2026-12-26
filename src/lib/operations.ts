@@ -3,6 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 import type { Tables } from "@/integrations/supabase/types";
 export type Mentor = Tables<"mentors">;
 export type Participant = Tables<"participants">;
+export type Assignment = Tables<"mentor_assignments">;
 export type Session = Tables<"mentoring_sessions">;
 export type Stats = {
   mentors: number;
@@ -29,7 +30,7 @@ export const emptyStats: Stats = {
   durations: [],
 };
 export async function allRows<T>(
-  table: "mentors" | "participants" | "mentoring_sessions" | "session_participants",
+  table: "mentors" | "participants" | "mentoring_sessions" | "session_participants" | "mentor_assignments",
 ) {
   const rows: T[] = [];
   let offset = 0;
@@ -50,11 +51,12 @@ export async function allRows<T>(
 export const operationsOptions = queryOptions({
   queryKey: ["operations"],
   queryFn: async () => {
-    const [mentors, participants, sessions, links, stats] = await Promise.all([
+    const [mentors, participants, sessions, links, assignments, stats] = await Promise.all([
       allRows<Mentor>("mentors"),
       allRows<Participant>("participants"),
       allRows<Session>("mentoring_sessions"),
       allRows<Tables<"session_participants">>("session_participants"),
+      allRows<Assignment>("mentor_assignments"),
       supabase.rpc("dashboard_stats"),
     ]);
     if (stats.error) throw stats.error;
@@ -64,6 +66,7 @@ export const operationsOptions = queryOptions({
       participants,
       sessions,
       links,
+      assignments,
       stats: stats.data as unknown as Stats,
     };
   },

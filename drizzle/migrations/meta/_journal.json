@@ -57,6 +57,20 @@
       "when": 1798263411219,
       "tag": "0007_mentor_team_assignments",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798263827216,
+      "tag": "0008_mentor_room_optional",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798263968916,
+      "tag": "0009_limit_assignment_privileges",
+      "breakpoints": true
     }
   ]
 }

@@ -1,0 +1,1 @@
+ALTER TABLE public.mentors ALTER COLUMN room_number DROP NOT NULL;
