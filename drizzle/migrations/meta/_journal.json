@@ -92,6 +92,13 @@
       "when": 1798273105451,
       "tag": "0012_remove_public_sessions_read",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1798273173070,
+      "tag": "0013_remove_public_links_read",
+      "breakpoints": true
     }
   ]
 }

@@ -1,0 +1,2 @@
+DROP POLICY IF EXISTS public_links_read ON public.session_participants;
+COMMENT ON TABLE public.session_participants IS 'DEPRECATED: retired session history, unused by the app; readable only by admin and organizer accounts.';
