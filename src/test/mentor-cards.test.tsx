@@ -24,6 +24,7 @@ const mentor: Mentor = {
   updated_at: "2026-12-27T00:00:00Z",
   expertise: null,
   expertise_detail: null,
+  deleted_at: null,
 };
 
 afterEach(() => {

@@ -136,6 +136,7 @@ export type Database = {
         Row: {
           active: boolean
           attendance_status: string
+          deleted_at: string | null
           expertise: string | null
           expertise_detail: string | null
           external_id: string | null
@@ -150,6 +151,7 @@ export type Database = {
         Insert: {
           active?: boolean
           attendance_status?: string
+          deleted_at?: string | null
           expertise?: string | null
           expertise_detail?: string | null
           external_id?: string | null
@@ -163,6 +165,7 @@ export type Database = {
         Update: {
           active?: boolean
           attendance_status?: string
+          deleted_at?: string | null
           expertise?: string | null
           expertise_detail?: string | null
           external_id?: string | null
@@ -186,6 +189,7 @@ export type Database = {
       participants: {
         Row: {
           active: boolean
+          deleted_at: string | null
           external_id: string | null
           first_mentor_id: string | null
           floor: string
@@ -199,6 +203,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           active?: boolean
+          deleted_at?: string | null
           external_id?: string | null
           first_mentor_id?: string | null
           floor?: string
@@ -211,6 +216,7 @@ export type Database = {
         }
         Update: {
           active?: boolean
+          deleted_at?: string | null
           external_id?: string | null
           first_mentor_id?: string | null
           floor?: string

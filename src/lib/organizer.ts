@@ -1,7 +1,7 @@
 import { queryOptions } from "@tanstack/react-query";
 import type { Participant } from "./operations";
 import { validateMentors, type AttendanceStatus, type Floor, type Status } from "./mentoring";
-import { getOrganizerState, saveTeamFn, saveAssignmentDoneFn, saveTeamMentorFn, setActiveFn, savePersonFn, saveAttendanceFn } from "./state.functions";
+import { getOrganizerState, saveTeamFn, saveAssignmentDoneFn, saveTeamMentorFn, setActiveFn, savePersonFn, saveAttendanceFn, deletePersonFn } from "./state.functions";
 
 export const organizerOptions = queryOptions({
   queryKey: ["organizer"],
@@ -14,14 +14,10 @@ export const organizerOptions = queryOptions({
   refetchOnWindowFocus: false,
 });
 
-export const LOCKED = "التعديل من الواجهة غير متاح";
-// Editing stays protected on the server; the public UI has no unlock control.
-function settle<T extends { ok: boolean; reason?: string }>(result: T) {
-  if (result.ok) return result;
-  if (result.reason === "locked") {
-    throw new Error(LOCKED);
-  }
-  throw new Error("تعذر الحفظ؛ أعد المحاولة");
+export const SAVE_FAILED = "تعذر الحفظ؛ أُعيدت الحالة السابقة، حاول مجدداً";
+function settle<T extends { ok: boolean }>(result: T) {
+  if (!result.ok) throw new Error(SAVE_FAILED);
+  return result;
 }
 
 export function teamLabel(participant: Pick<Participant, "name" | "team_number">) {
@@ -60,6 +56,10 @@ export async function saveTeamMentor(
 
 export async function setPersonActive(kind: "mentors" | "participants", id: string, active: boolean) {
   settle(await setActiveFn({ data: { kind, id, active } }));
+}
+
+export async function deletePerson(kind: "mentors" | "participants", id: string) {
+  settle(await deletePersonFn({ data: { kind, id } }));
 }
 
 export async function savePersonRemote(

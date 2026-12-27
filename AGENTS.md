@@ -32,7 +32,8 @@ use the editor.
 # Architecture
 - Use TanStack Start file routes with shared operational views; route loaders hydrate React Query for consistent initial data.
 - Store mentoring operations in Lovable Cloud; a team's room, chosen mentors and status live on its participants row, and mentor state is derived from them (the old session tables and update_mentoring RPC are retired history, kept but unused). Each mentor's assigned teams and follow-up checkmarks are rows in mentor_assignments (one per mentor and slot), so one checkbox saves without rewriting the mentor.
-- Operational tables are closed to the public key: pages read through server functions (src/lib/state.functions.ts, public by design) and every write goes through `whenUnlocked` in src/lib/access.server.ts, which requires the shared edit code session; never add anon policies or grants back. Keep account roles and organizer identity private, without a profile table.
+- Operational tables are closed to the public key: pages read and write only through validated server functions (src/lib/state.functions.ts), which are public by the owner's decision (no code, no accounts); never add anon policies or grants back, so the tables cannot be edited around that validation. Keep account roles and organizer identity private, without a profile table.
+- Deleting a mentor or team sets `deleted_at` and every read filters it out, because editing is public and a mistaken or hostile delete must be recoverable; never hard-delete them.
 - Use ExcelJS for XLSX import/export and react-zoom-pan-pinch for the original floor plan, retaining normalized room coordinates.
 - A room is identified by floor plus number (participants.floor + room_number, `FLOORS` in src/lib/mentoring.ts), because room numbers repeat across floors; per-mentor progress with a team lives in team_mentors (started, done), independent of the team's status.
 

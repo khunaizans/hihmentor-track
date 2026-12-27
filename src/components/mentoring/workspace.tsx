@@ -10,7 +10,6 @@ import {
   History,
   ChartNoAxesCombined,
   ShieldCheck,
-  Activity,
   Search,
   ChevronLeft,
   Menu,
@@ -23,16 +22,11 @@ import { useLiveSync } from "@/lib/store";
 import { operationsOptions, type Participant } from "@/lib/operations";
 import { ALL_ROOMS, ATTENDANCE_LABELS, ATTENDANCE_STATUSES, attendanceSummary, mentorStatusSummary, FLOORS, ROOM_NUMBERS, asFloor, STATUS_LABELS, mentorState, mentorStep, MENTOR_STEP_LABELS, roomLabel, type Floor, type Status } from "@/lib/mentoring";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { FilterSelect } from "./filter-select";
 import { RoomTeams } from "./teams";
 import { teamLabel } from "@/lib/organizer";
 import { TransformWrapper, TransformComponent } from "react-zoom-pan-pinch";
+import logoMark from "@/assets/mentoring-logo-mark.png.asset.json";
 import floorPlan from "@/assets/floor-plan-ground-clean.asset.json";
 import floorPlanFirst from "@/assets/floor-plan-first-clean.asset.json";
 export const NAV = [
@@ -58,6 +52,8 @@ export function useFilters() {
         search: next,
         replace: true,
       });
+    } else if (location.pathname === "/organizer") {
+      void navigate({ to: "/organizer", search: { ...search, [key]: value }, replace: true });
     } else {
       const target = NAV.find((n) => n.to === location.pathname)?.to ?? "/";
       void navigate({ to: target, search: next, replace: true });
@@ -89,34 +85,6 @@ export function StatusBadge({ status }: { status: Status }) {
 export function AttendanceBadge({ status }: { status: string }) {
   const value = status === "present" || status === "on_the_way" ? status : "absent";
   return <span className={`status attendance-${value}`}><i />{ATTENDANCE_LABELS[value]}</span>;
-}
-export function FilterSelect({
-  value,
-  onChange,
-  options,
-  label,
-}: {
-  value: string;
-  onChange: (v: string) => void;
-  options: { value: string; label: string }[];
-  label: string;
-}) {
-  return (
-    <Select dir="rtl" value={value || "all"} onValueChange={(v) => onChange(v === "all" ? "" : v)}>
-      <SelectTrigger aria-label={label} className="filter-select">
-        <SelectValue>
-          {options.find((option) => option.value === (value || "all"))?.label}
-        </SelectValue>
-      </SelectTrigger>
-      <SelectContent>
-        {options.map((o) => (
-          <SelectItem key={o.value} value={o.value}>
-            {o.label}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
-  );
 }
 export function SearchField({
   value,
@@ -164,7 +132,7 @@ export function Workspace({
         <aside className={`sidebar ${menu ? "open" : ""}`}>
           <Link to="/" className="brand">
             <span className="brand-mark">
-              <Activity size={24} />
+              <img src={logoMark.url} alt="" width={36} height={36} />
             </span>
             <span>
               <strong>منصة الإرشاد</strong>
@@ -544,32 +512,35 @@ export function RoomView({ room, floor = "ground" }: { room: number; floor?: Flo
     </Workspace>
   );
 }
-// Transparent targets measured over original number labels in the uploaded 1366 × 768 plans.
-export const COORDS: Record<number, [number, number, number, number]> = {
-  13: [26.0615, 61.7188, 3.5139, 5.2083],
-  14: [33.5286, 61.7188, 3.5139, 5.2083],
-  34: [7.3939, 21.3542, 3.5139, 5.2083],
-  35: [12.1523, 21.3542, 3.5139, 5.2083],
-  37: [16.9107, 21.3542, 3.5139, 5.2083],
-  38: [21.6691, 21.3542, 3.5139, 5.2083],
-  55: [56.8082, 61.8490, 3.5139, 5.2083],
-  67: [60.3953, 21.3542, 3.5139, 5.2083],
-  68: [68.2284, 21.3542, 3.5139, 5.2083],
-  70: [87.4817, 21.3542, 3.5139, 5.2083],
-  74: [83.6018, 46.2240, 3.5139, 5.2083],
-  82: [86.6032, 69.1406, 3.5139, 5.2083],
-  86: [64.5681, 61.8490, 3.5139, 5.2083],
-  87: [60.7613, 61.8490, 3.5139, 5.2083],
-};
-// First floor: seven confirmed, active numbered rooms; room 61 is unused.
-export const COORDS_FIRST: Record<number, [number, number, number, number]> = {
-  59: [70.8638, 21.4844, 3.5139, 5.2083],
-  63: [84.4070, 21.4844, 3.5139, 5.2083],
-  75: [59.2972, 61.8490, 3.5139, 5.2083],
-  74: [66.6911, 61.9792, 3.5139, 5.2083],
-  72: [73.1332, 69.1406, 3.5139, 5.2083],
-  71: [78.2577, 69.1406, 3.5139, 5.2083],
-  69: [86.0908, 69.1406, 3.5139, 5.2083],
+// Room boxes measured on the plan image itself (1920 × 1080): left, top, right, bottom.
+const PLAN = { width: 1920, height: 1080 };
+type RoomBox = [left: number, top: number, right: number, bottom: number];
+export const ROOM_BOXES: Record<Floor, Record<number, RoomBox>> = {
+  ground: {
+    34: [134, 166, 222, 351],
+    35: [222, 166, 312, 351],
+    37: [312, 166, 404, 351],
+    38: [404, 166, 494, 351],
+    67: [1117, 165, 1267, 353],
+    68: [1267, 165, 1418, 353],
+    70: [1638, 165, 1788, 353],
+    74: [1488, 396, 1789, 657],
+    13: [471, 607, 598, 781],
+    14: [598, 607, 757, 781],
+    55: [1089, 607, 1162, 784],
+    87: [1162, 607, 1236, 784],
+    86: [1236, 607, 1309, 784],
+    82: [1604, 693, 1788, 858],
+  },
+  first: {
+    59: [1261, 166, 1525, 352],
+    63: [1525, 166, 1786, 352],
+    75: [1101, 611, 1244, 783],
+    74: [1244, 613, 1387, 783],
+    72: [1387, 692, 1486, 857],
+    71: [1486, 692, 1586, 857],
+    69: [1586, 692, 1786, 857],
+  },
 };
 export function FloorPlanMap({
   teams: all,
@@ -580,7 +551,7 @@ export function FloorPlanMap({
   organizer?: boolean;
   floor?: Floor;
 }) {
-  const coords = floor === "first" ? COORDS_FIRST : COORDS;
+  const boxes = ROOM_BOXES[floor];
   const floorSearch = floor === "first" ? { floor } : {};
   return (
     <section
@@ -593,7 +564,7 @@ export function FloorPlanMap({
         maxScale={4}
         wheel={{ step: 0.05 }}
         doubleClick={{ disabled: true }}
-        panning={{ excluded: ["a", "button"] }}
+        panning={{ suppressClickAfterPan: true }}
       >
         {({ zoomIn, zoomOut, resetTransform }) => (
           <>
@@ -601,8 +572,7 @@ export function FloorPlanMap({
               <div className="floor-switch" role="group" aria-label="اختيار الدور">
                 {(["ground", "first"] as const).map((f) => {
                   const props = {
-                    className: "btn-outline",
-                    "aria-current": f === floor ? ("true" as const) : undefined,
+                    className: `btn-outline ${f === floor ? "selected" : ""}`,
                     search: f === "first" ? { floor: f } : {},
                   };
                   return organizer ? (
@@ -628,13 +598,15 @@ export function FloorPlanMap({
                   src={floor === "first" ? floorPlanFirst.url : floorPlan.url}
                   alt={`مخطط قاعات هاكاثون الابتكار الصحي، ${FLOORS[floor].label}`}
                   fetchPriority="high"
-                  width={1366}
-                  height={768}
+                  width={PLAN.width}
+                  height={PLAN.height}
+                  draggable={false}
                   style={floor === "first" ? { clipPath: "inset(0 0 18% 0)" } : undefined}
                 />
                 {FLOORS[floor].rooms.map((r) => {
-                  const c = coords[r];
-                  if (!c) return null;
+                  const box = boxes[r];
+                  if (!box) return null;
+                  const [left, top, right, bottom] = box;
                   const roomTeams = all.filter((team) => team.active && team.room_number === r && team.floor === floor);
                   const status = roomTeams.some((team) => team.status === "busy")
                     ? "busy"
@@ -642,20 +614,21 @@ export function FloorPlanMap({
                       ? "completed"
                       : "available";
                   const common = {
-                    className: `map-hotspot ${status}`,
-                    style: { left: `${c[0]}%`, top: `${c[1]}%`, width: `${c[2]}%`, height: `${c[3]}%` },
+                    className: "map-hotspot",
+                    draggable: false,
+                    style: {
+                      left: `${(left / PLAN.width) * 100}%`,
+                      top: `${(top / PLAN.height) * 100}%`,
+                      width: `${((right - left) / PLAN.width) * 100}%`,
+                      height: `${((bottom - top) / PLAN.height) * 100}%`,
+                    },
                     "aria-label": `${roomLabel(r, floor)}: ${roomTeams.length} فريق · ${STATUS_LABELS[status]}`,
                     title: `${roomLabel(r, floor)} · ${roomTeams.length} فريق · ${STATUS_LABELS[status]}`,
                   };
-                  const dot = <span className="map-status-dot" aria-hidden="true" />;
                   return organizer ? (
-                    <Link key={r} to="/organizer" search={{ room: String(r), ...floorSearch }} {...common}>
-                      {dot}
-                    </Link>
+                    <Link key={r} to="/organizer" search={{ room: String(r), ...floorSearch }} {...common} />
                   ) : (
-                    <Link key={r} to="/rooms/$room" params={{ room: String(r) }} search={floorSearch} {...common}>
-                      {dot}
-                    </Link>
+                    <Link key={r} to="/rooms/$room" params={{ room: String(r) }} search={floorSearch} {...common} />
                   );
                 })}
               </div>
@@ -664,7 +637,7 @@ export function FloorPlanMap({
         )}
       </TransformWrapper>
       <div className="map-legend">
-        <span>اضغط على رقم القاعة لعرض الفرق</span>
+        <span>اضغط في أي مكان داخل مربع القاعة لعرض الفرق</span>
         <span>{FLOORS[floor].rooms.length} قاعة إرشاد · {FLOORS[floor].label}</span>
       </div>
     </section>
@@ -675,11 +648,11 @@ export function MapView() {
   return (
     <Workspace
       title="الخريطة التفاعلية"
-      description="اضغط على رقم القاعة لعرض الفرق. يمكنك التكبير والسحب لاستكشاف الموقع."
+      description="اضغط داخل مربع القاعة لعرض الفرق. يمكنك التكبير والسحب لاستكشاف الموقع."
     >
       <FloorPlanMap teams={d.participants} floor={asFloor(useSearch({ strict: false }).floor)} />
       <div className="notice">
-        اسحب للتنقل واستخدم إصبعين للتكبير على الهاتف. يعرض كل رقم القاعة المرتبطة به.
+        اسحب للتنقل واستخدم إصبعين للتكبير على الهاتف. يفتح كل مربع تفاصيل قاعته.
       </div>
     </Workspace>
   );

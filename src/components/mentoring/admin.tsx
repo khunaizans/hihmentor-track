@@ -1,20 +1,20 @@
 import { useState } from "react";
-import { useQueryClient, type QueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
   Plus,
   Upload,
   Download,
   FileSpreadsheet,
-  Pencil,
   Users,
-  GraduationCap,
 } from "lucide-react";
 import { optimisticWrite, changePerson, refreshState } from "@/lib/store";
-import { setPersonActive, savePersonRemote, LOCKED } from "@/lib/organizer";
+import { setPersonActive } from "@/lib/organizer";
 import { supabase } from "@/integrations/supabase/client";
-import { ALL_ROOMS, FLOORS, ROOM_NUMBERS, STATUS_LABELS, asFloor, parseRoomKey, validRoom, matchMentor, matchParticipant, type Floor } from "@/lib/mentoring";
+import { FLOORS, ROOM_NUMBERS, asFloor, validRoom, matchMentor, matchParticipant, type Floor } from "@/lib/mentoring";
 import { MentorCards } from "./mentors";
+import { FilterSelect } from "./filter-select";
+import { PersonActions, PersonDialog, savePerson, type PeopleKind } from "./people";
 import {
   Workspace,
   useOperations,
@@ -22,11 +22,9 @@ import {
   AdminOnly,
   EmptyState,
   SearchField,
-  FilterSelect,
   MentorTracking,
 } from "./workspace";
-import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
-import type { Mentor, Participant } from "@/lib/operations";
+import type { Assignment, Mentor, Participant, TeamMentor } from "@/lib/operations";
 export async function exportExcel(rows: Record<string, unknown>[], name: string) {
   const { default: ExcelJS } = await import("exceljs");
   const book = new ExcelJS.Workbook();
@@ -46,195 +44,109 @@ export async function exportExcel(rows: Record<string, unknown>[], name: string)
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 30000);
 }
-export function PeopleView({ kind }: { kind: "mentors" | "participants" }) {
-  const d = useOperations();
+type People = {
+  mentors: Mentor[];
+  participants: Participant[];
+  assignments: Assignment[];
+  progress: TeamMentor[];
+};
+// Search, add, edit and delete: the same list on the admin pages and in the organizer tabs.
+export function PeopleManager({ kind, data: d }: { kind: PeopleKind; data: People }) {
   const qc = useQueryClient();
   const { q, setQ } = useFilters();
-  const [edit, setEdit] = useState<Mentor | Participant | null>(null);
-  const [open, setOpen] = useState(false);
-  const [name, setName] = useState("");
-  const [external, setExternal] = useState("");
-  const [room, setRoom] = useState("");
-  const [team, setTeam] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [adding, setAdding] = useState(false);
   const mentor = kind === "mentors";
-  const title = mentor ? "المرشدين" : "المشاركين";
-  const list = mentor
-    ? d.mentors.filter((m) =>
-        matchMentor(
-          m,
-          d.assignments.filter((a) => a.mentor_id === m.id).map((a) => a.team_code),
-          q,
-        ),
-      )
-    : d.participants.filter((p) => matchParticipant(p, q));
+  const mentors = d.mentors.filter((m) =>
+    matchMentor(m, d.assignments.filter((a) => a.mentor_id === m.id).map((a) => a.team_code), q),
+  );
+  const teams = d.participants.filter((p) => matchParticipant(p, q));
   const actions = (p: Mentor | Participant) => (
-                    <div className="row-actions">
-                      <button
-                        aria-label={`تعديل ${p.name}`}
-                        onClick={() => {
-                          setEdit(p);
-                          setName(p.name);
-                          setExternal(p.external_id ?? "");
-                          setRoom(p.room_number ? `${"floor" in p ? asFloor(p.floor) : "ground"}-${p.room_number}` : "");
-                          setTeam("team_number" in p ? (p.team_number ?? "") : "");
-                          setOpen(true);
-                        }}
-                      >
-                        <Pencil size={16} />
-                      </button>
-                      <button
-                        onClick={async () => {
-                          if ("status" in p && p.status === "busy") {
-                            toast.error("أنهِ الجلسة قبل إلغاء التفعيل");
-                            return;
-                          }
-                          try {
-                            await optimisticWrite(qc, changePerson(kind, { ...p, active: !p.active }), async () => {
-                              await setPersonActive(kind, p.id, !p.active);
-                            });
-                          } catch (error) { toast.error(error instanceof Error && error.message === LOCKED ? LOCKED : "تعذر حفظ التحديث؛ أُعيدت الحالة السابقة"); }
-                        }}
-                      >
-                        {p.active ? "إلغاء التفعيل" : "تفعيل"}
-                      </button>
-                    </div>
+    <div className="row-actions">
+      <PersonActions kind={kind} person={p} />
+      <button
+        type="button"
+        onClick={() => {
+          if ("mentor_ids" in p && p.status === "busy") {
+            toast.error("أنهِ الجلسة قبل إلغاء التفعيل");
+            return;
+          }
+          optimisticWrite(qc, changePerson(kind, { ...p, active: !p.active }), () =>
+            setPersonActive(kind, p.id, !p.active),
+          ).catch((error: Error) => toast.error(error.message));
+        }}
+      >
+        {p.active ? "إلغاء التفعيل" : "تفعيل"}
+      </button>
+    </div>
   );
   return (
+    <>
+      <div className="rooms-toolbar">
+        <SearchField
+          value={q}
+          onChange={setQ}
+          placeholder={mentor ? "ابحث باسم المرشد أو رقم الفريق..." : "ابحث برقم الفريق (مثل HIH-229) أو الاسم..."}
+        />
+        <button className="btn-primary" onClick={() => setAdding(true)}>
+          <Plus size={17} /> إضافة {mentor ? "مرشد" : "فريق"}
+        </button>
+      </div>
+      {mentor ? (
+        <MentorCards mentors={mentors} assignments={d.assignments} participants={d.participants} progress={d.progress} actions={actions} />
+      ) : (
+        <section className="panel table-scroll">
+          <table className="people-table">
+            <thead>
+              <tr>
+                <th>الاسم</th>
+                <th>الرقم التعريفي</th>
+                <th>الفريق</th>
+                <th>القاعة</th>
+                <th>الحالة</th>
+                <th>الإجراءات</th>
+              </tr>
+            </thead>
+            <tbody>
+              {teams.map((p) => (
+                <tr key={p.id}>
+                  <td>
+                    <strong>{p.name}</strong>
+                  </td>
+                  <td>{p.external_id ?? p.id.slice(0, 8)}</td>
+                  <td>{p.team_number ?? "—"}</td>
+                  <td>{p.room_number ? `${p.room_number} · ${FLOORS[asFloor(p.floor)].short}` : "—"}</td>
+                  <td>{p.active ? "نشط" : "غير نشط"}</td>
+                  <td>{actions(p)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {!teams.length && (
+            <EmptyState
+              icon={Users}
+              title={q ? "لا توجد فرق مطابقة" : "لا توجد فرق بعد"}
+              description={q ? "جرّب رقم فريق أو اسماً آخر." : "أضف فريقاً بالزر أعلاه."}
+            />
+          )}
+        </section>
+      )}
+      <PersonDialog kind={kind} open={adding} onOpenChange={setAdding} />
+    </>
+  );
+}
+export function PeopleView({ kind }: { kind: PeopleKind }) {
+  const d = useOperations();
+  const mentor = kind === "mentors";
+  return (
     <Workspace
-      title={title}
+      title={mentor ? "المرشدين" : "المشاركين"}
       description={
         mentor
           ? "المرشدين وأفرقتهم المعيّنة؛ علّم الفريق عند اكتمال متابعته."
           : "إدارة المشاركين وبيانات فرقهم ومتابعة رحلتهم في الإرشاد."
       }
     >
-      <>
-        <div className="rooms-toolbar">
-          <SearchField
-            value={q}
-            onChange={setQ}
-            placeholder={mentor ? "ابحث باسم المرشد أو رقم الفريق..." : "ابحث برقم الفريق (مثل HIH-229) أو الاسم..."}
-          />
-          <button
-            className="btn-primary"
-            onClick={() => {
-              setEdit(null);
-              setName("");
-              setExternal("");
-              setTeam("");
-              setRoom("");
-              setOpen(true);
-            }}
-          >
-            <Plus size={17} /> إضافة {mentor ? "مرشد" : "مشارك"}
-          </button>
-        </div>
-        {mentor ? (
-          <MentorCards mentors={list as Mentor[]} assignments={d.assignments} participants={d.participants} progress={d.progress} actions={actions} />
-        ) : (
-        <section className="panel table-scroll">
-          <table>
-            <thead>
-              <tr>
-                <th>الاسم</th>
-                <th>الرقم التعريفي</th>
-                <th>{mentor ? "القاعة" : "الفريق"}</th>
-                {!mentor && <th>القاعة</th>}
-                <th>الحالة</th>
-                <th>الإجراءات</th>
-              </tr>
-            </thead>
-            <tbody>
-              {list.map((p) => (
-                <tr key={p.id}>
-                  <td>
-                    <strong>{p.name}</strong>
-                  </td>
-                  <td>{p.external_id ?? p.id.slice(0, 8)}</td>
-                  <td>{"team_number" in p ? (p.team_number ?? "—") : p.room_number}</td>
-                  {"team_number" in p && <td>{p.room_number ? `${p.room_number} · ${FLOORS[asFloor(p.floor)].short}` : "—"}</td>}
-                  <td>{p.active ? "نشط" : "غير نشط"}</td>
-                  <td>
-                    {actions(p)}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          {!list.length && (
-            <EmptyState
-              icon={mentor ? GraduationCap : Users}
-              title={`لا يوجد ${mentor ? "مرشدون" : "مشاركون"} بعد`}
-              description="أضف البيانات يدوياً أو استخدم استيراد Excel."
-            />
-          )}
-        </section>
-        )}
-      </>
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent dir="rtl">
-          <DialogTitle>
-            {edit ? "تعديل" : "إضافة"} {mentor ? "مرشد" : "مشارك"}
-          </DialogTitle>
-          <DialogDescription>الأسماء المتطابقة مسموحة؛ لكل شخص معرّف مستقل.</DialogDescription>
-          <form
-            className="form-stack"
-            onSubmit={async (e) => {
-              e.preventDefault();
-              setBusy(true);
-              const { error } = await savePerson(
-                kind,
-                {
-                  name: name.trim(),
-                  external_id: external.trim() || null,
-                  room_number: parseRoomKey(room)?.number ?? NaN,
-                  floor: parseRoomKey(room)?.floor ?? "ground",
-                  team_number: team.trim() || null,
-                },
-                edit?.id ?? null,
-                qc,
-              );
-              if (error) toast.error(error instanceof Error && error.message === LOCKED ? LOCKED : "تعذر الحفظ. تحقق من الرقم التعريفي والقاعة.");
-              else {
-                toast.success("تم الحفظ");
-                setOpen(false);
-                refreshState(qc);
-              }
-              setBusy(false);
-            }}
-          >
-            <label>
-              الاسم
-              <input required value={name} onChange={(e) => setName(e.target.value)} />
-            </label>
-            <label>
-              الرقم التعريفي
-              <input value={external} onChange={(e) => setExternal(e.target.value)} />
-            </label>
-            {mentor ? null : (
-              <>
-                <label>
-                  رقم الفريق
-                  <input value={team} onChange={(e) => setTeam(e.target.value)} />
-                </label>
-                <FilterSelect
-                  value={room}
-                  onChange={setRoom}
-                  label="رقم القاعة"
-                  options={[
-                    { value: "all", label: "بدون قاعة" },
-                    ...ALL_ROOMS.map((r) => ({ value: r.key, label: `القاعة ${r.number} · ${FLOORS[r.floor].label}` })),
-                  ]}
-                />
-              </>
-            )}
-            <button className="btn-primary" disabled={busy}>
-              حفظ البيانات
-            </button>
-          </form>
-        </DialogContent>
-      </Dialog>
+      <PeopleManager kind={kind} data={d} />
       {mentor && (
         <section className="panel mt-6">
           <div className="panel-heading">
@@ -603,7 +515,7 @@ export function ImportView() {
                       failed++;
                       continue;
                     }
-                    const res = await savePerson(kind, r, r.existing, qc);
+                    const res = await savePerson(kind, { ...r, room_number: r.room_number || null }, r.existing, qc);
                     if (res.error) failed++;
                     else success++;
                   }
@@ -704,38 +616,3 @@ export function UsersView() {
   );
 }
 
-async function savePerson(
-  kind: "mentors" | "participants",
-  row: {
-    name: string;
-    external_id: string | null;
-    room_number: number;
-    floor?: Floor;
-    team_number: string | null;
-  },
-  id: string | null,
-  qc: QueryClient,
-) {
-  const personId = id ?? crypto.randomUUID();
-  const current = kind === "mentors"
-    ? qc.getQueryData<{ mentors: Mentor[] }>(["operations"])?.mentors.find((p) => p.id === personId)
-    : qc.getQueryData<{ participants: Participant[] }>(["operations"])?.participants.find((p) => p.id === personId);
-  const floor = row.floor ?? "ground";
-  const payload = kind === "mentors" ? {
-    name: row.name, external_id: row.external_id, room_number: validRoom(row.room_number) ? row.room_number : null,
-  } : {
-    name: row.name, external_id: row.external_id, team_number: row.team_number,
-    room_number: validRoom(row.room_number, floor) ? row.room_number : null, floor,
-  };
-  const person = { active: true, attendance_status: "absent", status: "available", selected_participants: [], expertise: null,
-    expertise_detail: null, updated_at: new Date().toISOString(), mentor_ids: [], first_mentor_id: null,
-    team_number: null, floor, ...current, ...payload, id: personId } as Mentor | Participant;
-  try {
-    await optimisticWrite(qc, changePerson(kind, person), async () => {
-      const saved = await savePersonRemote(kind, id, { name: row.name, external_id: row.external_id,
-        room_number: Number.isFinite(row.room_number) ? row.room_number : null, floor, team_number: row.team_number });
-      if (!id) person.id = saved;
-    });
-    return { error: null };
-  } catch (error) { return { error }; }
-}

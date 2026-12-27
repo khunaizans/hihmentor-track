@@ -73,8 +73,15 @@ export function changeAssignment(id: string, done: boolean, mentorId: string, te
     return { ...next, ...(next.assignments ? { assignments: next.assignments.map((a) => a.id === id ? { ...a, done } : a) } : {}) };
   };
 }
+const put = <T extends { id: string }>(list: T[], item: T) =>
+  list.some((p) => p.id === item.id) ? list.map((p) => (p.id === item.id ? item : p)) : [...list, item];
 export function changePerson(kind: "mentors" | "participants", person: Mentor | Participant): Change {
-  return (s) => kind === "mentors" ? { ...s, mentors: [...s.mentors.filter((p) => p.id !== person.id), person as Mentor] } : { ...s, participants: [...s.participants.filter((p) => p.id !== person.id), person as Participant] };
+  return (s) => kind === "mentors" ? { ...s, mentors: put(s.mentors, person as Mentor) } : { ...s, participants: put(s.participants, person as Participant) };
+}
+export function removePerson(kind: "mentors" | "participants", id: string): Change {
+  return (s) => kind === "participants"
+    ? { ...s, participants: s.participants.filter((p) => p.id !== id) }
+    : { ...s, mentors: s.mentors.filter((m) => m.id !== id), participants: s.participants.map((p) => ({ ...p, mentor_ids: p.mentor_ids.filter((m) => m !== id) })) };
 }
 export function changeAttendance(id: string, attendance_status: AttendanceStatus): Change {
   return (s) => ({ ...s, mentors: s.mentors.map((m) => m.id === id ? { ...m, attendance_status } : m) });

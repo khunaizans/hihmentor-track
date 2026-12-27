@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Check, ChevronsUpDown } from "lucide-react";
+import { Check, ChevronsUpDown, Plus } from "lucide-react";
 import { DUPLICATE_MENTOR, TEAM_STATUS_LABELS, mentorStep, type Floor, type Status } from "@/lib/mentoring";
 import { saveTeam, saveTeamMentor, teamLabel } from "@/lib/organizer";
 import { optimisticWrite, changeTeam, changeProgress } from "@/lib/store";
 import type { Mentor, Participant, TeamMentor } from "@/lib/operations";
+import { PersonActions, PersonDialog } from "./people";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Command, CommandInput, CommandList, CommandEmpty, CommandItem } from "@/components/ui/command";
 
@@ -53,14 +54,15 @@ function TeamCard({ team, mentors, progress, ready }: { team: Participant; mento
     onSuccess: () => setMessage("تم الحفظ"),
     onError: (error) => { setFailed(true); setMessage(error.message); },
   });
-  const locked = !ready || mutation.isPending || step.isPending;
+  const saving = !ready || mutation.isPending || step.isPending;
   return <article className="organizer-mentor" aria-label={`الفريق ${team.name}`}>
     <div className="organizer-identity"><span className="initial">{team.name.slice(0, 1)}</span><div><h3>{teamLabel(team)}</h3>
-      <span className={`status ${team.status}`}><i />{TEAM_STATUS_LABELS[team.status]}</span></div></div>
+      <span className={`status ${team.status}`}><i />{TEAM_STATUS_LABELS[team.status]}</span>
+      <div className="row-actions"><PersonActions kind="participants" person={team} /></div></div></div>
     <div className="organizer-block"><h4>حالة المرشدين</h4><div className="organizer-teams">
       {[0, 1, 2].map((i) => { const id = team.mentor_ids[i]; const row = progress.find((r) => r.participant_id === team.id && r.mentor_id === id);
         const state = id ? mentorStep(id, team, progress) : "none"; const name = mentors.find((m) => m.id === id)?.name ?? "";
-        return <div className="mentor-slot" key={i}><MentorPicker label={`المرشد ${i + 1}`} value={team.mentor_ids[i] ?? ""} mentors={mentors} disabled={locked}
+        return <div className="mentor-slot" key={i}><MentorPicker label={`المرشد ${i + 1}`} value={team.mentor_ids[i] ?? ""} mentors={mentors} disabled={saving}
         onChange={(value) => {
           const next = [0, 1, 2].map((slot) => team.mentor_ids[slot] ?? "");
           if (value && next.some((id, slot) => slot !== i && id === value)) {
@@ -84,7 +86,7 @@ function TeamCard({ team, mentors, progress, ready }: { team: Participant; mento
     <div className="organizer-block"><h4>حالة الفريق</h4><div className="organizer-statuses" role="group" aria-label="حالة الفريق">
       {(["available", "busy", "completed"] as const).map((status) => <button key={status}
         className={`organizer-status ${status}`} aria-pressed={team.status === status}
-        disabled={locked || team.status === status}
+        disabled={saving || team.status === status}
         onClick={() => mutation.mutate({ status })}>{TEAM_STATUS_LABELS[status]}</button>)}
     </div></div>
     <p className={`organizer-save ${failed ? "save-error" : ""}`} role="status">{message || "تُحفظ التغييرات تلقائياً"}</p>
@@ -95,6 +97,12 @@ export function RoomTeams({ room, floor = "ground", participants, mentors, progr
   const [ready, setReady] = useState(false);
   useEffect(() => setReady(true), []);
   const teams = participants.filter((p) => p.active && p.room_number === room && p.floor === floor);
-  if (!teams.length) return <p className="organizer-empty">لا يوجد مشاركون أو فرق في هذه القاعة بعد. أضفهم من صفحة المشاركين مع تحديد القاعة.</p>;
-  return <>{teams.map((team) => <TeamCard key={team.id} team={team} mentors={mentors} progress={progress} ready={ready} />)}</>;
+  const [adding, setAdding] = useState(false);
+  return <>
+    <div className="room-actions"><button className="btn-primary" disabled={!ready} onClick={() => setAdding(true)}><Plus size={16} /> إضافة فريق للقاعة</button></div>
+    {teams.length
+      ? teams.map((team) => <TeamCard key={team.id} team={team} mentors={mentors} progress={progress} ready={ready} />)
+      : <p className="organizer-empty">لا توجد فرق في هذه القاعة بعد. أضف أول فريق بالزر أعلاه.</p>}
+    <PersonDialog kind="participants" room={`${floor}-${room}`} open={adding} onOpenChange={setAdding} />
+  </>;
 }

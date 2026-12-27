@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 import { QueryClient } from "@tanstack/react-query";
-import { changeTeam, changeProgress, changeAssignment, changeAttendance, optimisticWrite, refreshState, hasPendingWrites, type LiveState } from "../lib/store";
+import { changeTeam, changeProgress, changeAssignment, changeAttendance, removePerson, optimisticWrite, refreshState, hasPendingWrites, type LiveState } from "../lib/store";
 import { emptyStats, type Participant, type Assignment, type Mentor } from "../lib/operations";
 function fixture() {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const state: LiveState = { mentors: [], participants: [{ id: "t", name: "الفريق", status: "available", mentor_ids: ["m"], active: true, floor: "first", room_number: 69, team_number: "HIH-1", external_id: null, first_mentor_id: null } satisfies Participant], progress: [], assignments: [{ id: "a", mentor_id: "m", team_code: "HIH-1", done: false, slot: 1 } satisfies Assignment] };
+  const state: LiveState = { mentors: [], participants: [{ id: "t", name: "الفريق", status: "available", mentor_ids: ["m"], active: true, floor: "first", room_number: 69, team_number: "HIH-1", external_id: null, first_mentor_id: null, deleted_at: null } satisfies Participant], progress: [], assignments: [{ id: "a", mentor_id: "m", team_code: "HIH-1", done: false, slot: 1 } satisfies Assignment] };
   qc.setQueryData(["operations"], state); qc.setQueryData(["organizer"], state);
   return qc;
 }
@@ -13,7 +13,7 @@ const state = (qc: QueryClient) => qc.getQueryData<LiveState>(["operations"])!;
 describe("live store", () => {
   it("updates attendance counts and both views immediately and rolls back a failed save", async () => {
     const qc = fixture(), server = deferred();
-    const mentor: Mentor = { id: "m", name: "مرشد", active: true, attendance_status: "absent", external_id: null, room_number: null, status: "busy", selected_participants: [], updated_at: "2026-12-27T00:00:00Z", expertise: null, expertise_detail: null };
+    const mentor: Mentor = { id: "m", name: "مرشد", active: true, attendance_status: "absent", external_id: null, room_number: null, status: "busy", selected_participants: [], updated_at: "2026-12-27T00:00:00Z", expertise: null, expertise_detail: null, deleted_at: null };
     for (const key of [["operations"], ["organizer"]]) qc.setQueryData(key, { ...state(qc), mentors: [mentor], stats: { ...emptyStats, attendance: { absent: 1, on_the_way: 0, present: 0 } } });
     const write = optimisticWrite(qc, changeAttendance("m", "present"), () => server.promise);
     expect(state(qc).stats?.attendance.present).toBe(1);
@@ -22,6 +22,14 @@ describe("live store", () => {
     const caught = write.catch(() => {}); server.reject(new Error("locked")); await caught;
     expect(state(qc).mentors[0]?.attendance_status).toBe("absent");
     expect(state(qc).stats?.attendance.present).toBe(0);
+  });
+  it("removes a deleted mentor from both pages and from the teams that chose them, and restores on failure", async () => {
+    const qc = fixture(), server = deferred();
+    const write = optimisticWrite(qc, removePerson("mentors", "m"), () => server.promise);
+    expect(state(qc).participants[0]?.mentor_ids).toEqual([]);
+    expect(qc.getQueryData<LiveState>(["organizer"])?.participants[0]?.mentor_ids).toEqual([]);
+    const caught = write.catch(() => {}); server.reject(new Error("failed")); await caught;
+    expect(state(qc).participants[0]?.mentor_ids).toEqual(["m"]);
   });
   it("changes both pages immediately before the server responds", async () => {
     const qc = fixture(), server = deferred();
