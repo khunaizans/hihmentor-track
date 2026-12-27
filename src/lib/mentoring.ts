@@ -28,6 +28,19 @@ export function mentorState(
   if (mine.some((t) => t.status === "completed")) return "completed";
   return "available";
 }
+export function mentorStatusSummary(
+  mentors: { id: string; active: boolean }[],
+  teams: { active: boolean; status: Status; mentor_ids: string[] }[],
+) {
+  const active = mentors.filter((m) => m.active);
+  const counts: Record<Status, number> = { available: 0, busy: 0, completed: 0 };
+  for (const mentor of active) counts[mentorState(mentor.id, teams)]++;
+  return {
+    counts,
+    total: active.length,
+    percentage: active.length ? Math.round((counts.busy / active.length) * 100) : 0,
+  };
+}
 export const MAX_MENTOR_TEAMS = 5;
 // Mentors page search: by mentor name, mentor ID or an assigned team number.
 export function matchMentor(

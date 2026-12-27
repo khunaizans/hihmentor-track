@@ -21,7 +21,7 @@ import {
 } from "lucide-react";
 import { useLiveSync } from "@/lib/store";
 import { operationsOptions, type Participant } from "@/lib/operations";
-import { ALL_ROOMS, ATTENDANCE_LABELS, ATTENDANCE_STATUSES, attendanceSummary, FLOORS, ROOM_NUMBERS, asFloor, STATUS_LABELS, mentorState, mentorStep, MENTOR_STEP_LABELS, roomLabel, type Floor, type Status } from "@/lib/mentoring";
+import { ALL_ROOMS, ATTENDANCE_LABELS, ATTENDANCE_STATUSES, attendanceSummary, mentorStatusSummary, FLOORS, ROOM_NUMBERS, asFloor, STATUS_LABELS, mentorState, mentorStep, MENTOR_STEP_LABELS, roomLabel, type Floor, type Status } from "@/lib/mentoring";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import {
   Select,
@@ -238,10 +238,82 @@ export function Workspace({
     </>
   );
 }
+type DonutSegment = { key: string; count: number; color: string; badge: ReactNode };
+function StatusDonutPanel({
+  title,
+  description,
+  total,
+  segments,
+  footerLabel,
+  percentage,
+}: {
+  title: string;
+  description: string;
+  total: number;
+  segments: DonutSegment[];
+  footerLabel: string;
+  percentage: number;
+}) {
+  let start = 0;
+  const stops = segments.map((segment) => {
+    const end = start + (total ? (segment.count / total) * 100 : 0);
+    const stop = `${segment.color} ${start}% ${end}%`;
+    start = end;
+    return stop;
+  });
+  return (
+    <section className="panel status-panel">
+      <div className="panel-heading">
+        <div>
+          <h2>{title}</h2>
+          <p>{description}</p>
+        </div>
+        <ChartNoAxesCombined size={19} />
+      </div>
+      <div className="donut-content">
+        <div
+          className="donut"
+          role="img"
+          aria-label={`${title}: الإجمالي ${total}`}
+          style={{ background: total ? `conic-gradient(${stops.join(", ")})` : "var(--muted)" }}
+        >
+          <div>
+            <strong>{total}</strong>
+            <span>إجمالي المرشدين</span>
+          </div>
+        </div>
+        <div className="legend">
+          {segments.map((segment) => (
+            <div key={segment.key}>
+              {segment.badge}
+              <strong>{segment.count}</strong>
+            </div>
+          ))}
+        </div>
+      </div>
+      <div className="panel-bottom">
+        <span>{footerLabel}</span>
+        <strong>{percentage}%</strong>
+      </div>
+    </section>
+  );
+}
+
 export function Dashboard() {
   const d = useOperations();
   const s = d.stats;
   const attendance = attendanceSummary(d.mentors);
+  const operational = mentorStatusSummary(d.mentors, d.participants);
+  const attendanceColors = {
+    absent: "var(--muted-foreground)",
+    on_the_way: "var(--warning)",
+    present: "var(--success)",
+  } as const;
+  const operationalColors: Record<Status, string> = {
+    available: "var(--success)",
+    busy: "var(--warning)",
+    completed: "var(--info)",
+  };
   return (
     <Workspace title="لوحة التحكم" description="نظرة شاملة على سير جلسات الإرشاد، لحظة بلحظة.">
       <div className="section-title">
@@ -293,43 +365,33 @@ export function Dashboard() {
           </div>
         ))}
       </div>
-      <div className="dashboard-charts" style={{ gridTemplateColumns: "1fr", marginBottom: 18 }}>
-        <section className="panel status-panel">
-          <div className="panel-heading">
-            <div>
-              <h2>حالة المرشدين</h2>
-              <p>توزيع المرشدين حسب حالة الحضور</p>
-            </div>
-            <ChartNoAxesCombined size={19} />
-          </div>
-          <div className="donut-content">
-            <div
-              className="donut"
-              style={{
-                background: attendance.total
-                  ? `conic-gradient(var(--success) 0 ${(attendance.counts.present / attendance.total) * 100}%,var(--warning) ${(attendance.counts.present / attendance.total) * 100}% ${((attendance.counts.present + attendance.counts.on_the_way) / attendance.total) * 100}%,var(--muted) 0 100%)`
-                  : "var(--muted)",
-              }}
-            >
-              <div>
-                <strong>{s.mentors}</strong>
-                <span>إجمالي المرشدين</span>
-              </div>
-            </div>
-            <div className="legend">
-              {ATTENDANCE_STATUSES.map((status) => (
-                <div key={status}>
-                  <AttendanceBadge status={status} />
-                  <strong>{attendance.counts[status]}</strong>
-                </div>
-              ))}
-            </div>
-          </div>
-          <div className="panel-bottom">
-            <span>نسبة حضور المرشدين</span>
-            <strong>{attendance.percentage}%</strong>
-          </div>
-        </section>
+      <div className="dashboard-charts">
+        <StatusDonutPanel
+          title="حالة حضور المرشدين"
+          description="توزيع المرشدين حسب حالة الحضور"
+          total={attendance.total}
+          segments={ATTENDANCE_STATUSES.map((status) => ({
+            key: status,
+            count: attendance.counts[status],
+            color: attendanceColors[status],
+            badge: <AttendanceBadge status={status} />,
+          }))}
+          footerLabel="نسبة حضور المرشدين"
+          percentage={attendance.percentage}
+        />
+        <StatusDonutPanel
+          title="حالة المرشدين"
+          description="توزيع المرشدين حسب الحالة الحالية"
+          total={operational.total}
+          segments={(Object.keys(STATUS_LABELS) as Status[]).map((status) => ({
+            key: status,
+            count: operational.counts[status],
+            color: operationalColors[status],
+            badge: <StatusBadge status={status} />,
+          }))}
+          footerLabel="نسبة انشغال المرشدين"
+          percentage={operational.percentage}
+        />
       </div>
       <section className="panel">
         <div className="panel-heading">

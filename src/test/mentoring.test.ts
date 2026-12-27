@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { validateMentors, mentorState, validRoom, matchMentor, mentorStep, parseRoomKey, ROOM_NUMBERS, FLOORS, attendanceSummary, matchParticipant } from "../lib/mentoring";
+import { validateMentors, mentorState, validRoom, matchMentor, mentorStep, parseRoomKey, ROOM_NUMBERS, FLOORS, attendanceSummary, mentorStatusSummary, matchParticipant } from "../lib/mentoring";
 describe("mentoring operating rules", () => {
   it("allows zero to three different mentors per team", () => {
     for (const ids of [[], ["a"], ["a", "b"], ["a", "b", "c"]])
@@ -56,6 +56,24 @@ describe("mentoring operating rules", () => {
     const rows = ["absent", "on_the_way", "present", "present"].map((attendance_status) => ({ active: true, attendance_status }));
     expect(attendanceSummary([...rows, { active: false, attendance_status: "present" }])).toEqual({ counts: { absent: 1, on_the_way: 1, present: 2 }, total: 4, percentage: 50 });
     expect(attendanceSummary([]).percentage).toBe(0);
+  });
+  it("counts operational states independently from attendance and calculates busy percentage", () => {
+    const mentors = [
+      { id: "a", active: true, attendance_status: "present" },
+      { id: "b", active: true, attendance_status: "absent" },
+      { id: "c", active: true, attendance_status: "on_the_way" },
+      { id: "inactive", active: false, attendance_status: "present" },
+    ];
+    const teams = [
+      { active: true, status: "busy" as const, mentor_ids: ["a", "inactive"] },
+      { active: true, status: "completed" as const, mentor_ids: ["b"] },
+    ];
+    expect(mentorStatusSummary(mentors, teams)).toEqual({
+      counts: { available: 1, busy: 1, completed: 1 },
+      total: 3,
+      percentage: 33,
+    });
+    expect(attendanceSummary(mentors).counts).toEqual({ absent: 1, on_the_way: 1, present: 1 });
   });
   it("matches HIH codes or bare numbers exactly while ignoring case and spaces", () => {
     const team = { name: "فريق الصحة", team_number: "HIH-229" };
