@@ -1677,6 +1677,9 @@ footer i {
 .organizer-teams .participant-picker svg { flex-shrink: 0; }
 .organizer-teams { align-items: start; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); }
 .mentor-slot { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.mentor-assigned { display: flex; flex-direction: column; justify-content: center; gap: 2px; min-width: 0; min-height: 44px; }
+.mentor-assigned small, .mentor-assigned span { color: var(--muted-foreground); font-size: 11px; }
+.mentor-assigned strong { font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
 .mentor-slot-state { display: flex; flex-wrap: wrap; gap: 5px; font-size: 11px; min-width: 0; }
 .mentor-opt { display: inline-flex; align-items: center; justify-content: center; gap: 4px; flex: 1 1 auto; min-height: 36px; padding: 4px 9px; border: 1px solid var(--border); border-radius: 7px; font-size: 11px; white-space: nowrap; cursor: pointer; background: var(--card); color: var(--muted-foreground); }
 .mentor-opt.none[aria-pressed="true"] { background: var(--muted); color: var(--foreground); border-color: var(--foreground); font-weight: 600; }
@@ -1752,9 +1755,7 @@ footer i {
   .floor-switch a { flex: 1; justify-content: center; min-height: 44px; }
 }
 
-/* Organizer tabs and people actions */
-.organizer-tabs { display: flex; gap: 6px; margin-bottom: 18px; }
-.organizer-tabs a.selected { background: var(--primary); color: var(--primary-foreground); border-color: var(--primary); }
+/* People actions */
 .room-actions { display: flex; justify-content: flex-end; margin-bottom: 16px; }
 .row-actions { align-items: center; flex-wrap: wrap; }
 .row-actions button { display: inline-flex; align-items: center; gap: 5px; min-height: 32px; }
@@ -1763,7 +1764,6 @@ footer i {
 .btn-danger { background: var(--destructive); color: var(--destructive-foreground); }
 .organizer-identity .row-actions { margin-top: 8px; }
 @media (max-width: 760px) {
-  .organizer-tabs a { flex: 1; min-height: 44px; }
   .row-actions button { min-height: 44px; }
 }
 /* On phones each team is a card, so its edit and delete buttons stay in view. */

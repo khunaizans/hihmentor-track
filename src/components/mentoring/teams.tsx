@@ -36,7 +36,7 @@ function MentorPicker({ value, mentors, label, disabled, onChange }: {
   </Popover>;
 }
 
-function TeamCard({ team, mentors, progress, ready }: { team: Participant; mentors: Mentor[]; progress: TeamMentor[]; ready: boolean }) {
+function TeamCard({ team, mentors, progress, ready, manage }: { team: Participant; mentors: Mentor[]; progress: TeamMentor[]; ready: boolean; manage: boolean }) {
   const qc = useQueryClient();
   const [message, setMessage] = useState("");
   const [failed, setFailed] = useState(false);
@@ -58,11 +58,11 @@ function TeamCard({ team, mentors, progress, ready }: { team: Participant; mento
   return <article className="organizer-mentor" aria-label={`الفريق ${team.name}`}>
     <div className="organizer-identity"><span className="initial">{team.name.slice(0, 1)}</span><div><h3>{teamLabel(team)}</h3>
       <span className={`status ${team.status}`}><i />{TEAM_STATUS_LABELS[team.status]}</span>
-      <div className="row-actions"><PersonActions kind="participants" person={team} /></div></div></div>
+      {manage && <div className="row-actions"><PersonActions kind="participants" person={team} /></div>}</div></div>
     <div className="organizer-block"><h4>حالة المرشدين</h4><div className="organizer-teams">
       {[0, 1, 2].map((i) => { const id = team.mentor_ids[i]; const row = progress.find((r) => r.participant_id === team.id && r.mentor_id === id);
         const state = id ? mentorStep(id, team, progress) : "none"; const name = mentors.find((m) => m.id === id)?.name ?? "";
-        return <div className="mentor-slot" key={i}><MentorPicker label={`المرشد ${i + 1}`} value={team.mentor_ids[i] ?? ""} mentors={mentors} disabled={saving}
+        return <div className="mentor-slot" key={i}>{manage ? <MentorPicker label={`المرشد ${i + 1}`} value={team.mentor_ids[i] ?? ""} mentors={mentors} disabled={saving}
         onChange={(value) => {
           const next = [0, 1, 2].map((slot) => team.mentor_ids[slot] ?? "");
           if (value && next.some((id, slot) => slot !== i && id === value)) {
@@ -72,7 +72,7 @@ function TeamCard({ team, mentors, progress, ready }: { team: Participant; mento
           }
           next[i] = value;
           mutation.mutate({ mentor_ids: next });
-        }} />
+        }} /> : <p className="mentor-assigned"><small>المرشد {i + 1}</small>{id ? <strong><bdi>{name}</bdi></strong> : <span>لم يُحدَّد</span>}</p>}
         {id && <div className="mentor-slot-state" role="group" aria-label={`متابعة ${name}`}>
           <button className="mentor-opt none" aria-pressed={state === "none"} disabled={!ready}
             onClick={() => step.mutate({ mentorId: id, patch: { started: false, done: false } })}>لم يبدأ</button>
@@ -93,16 +93,17 @@ function TeamCard({ team, mentors, progress, ready }: { team: Participant; mento
   </article>;
 }
 
-export function RoomTeams({ room, floor = "ground", participants, mentors, progress }: { room: number; floor?: Floor; participants: Participant[]; mentors: Mentor[]; progress: TeamMentor[] }) {
+// `manage` adds team add/edit/delete and mentor selection: admin pages only, never the organizer page.
+export function RoomTeams({ room, floor = "ground", participants, mentors, progress, manage = false }: { manage?: boolean; room: number; floor?: Floor; participants: Participant[]; mentors: Mentor[]; progress: TeamMentor[] }) {
   const [ready, setReady] = useState(false);
   useEffect(() => setReady(true), []);
   const teams = participants.filter((p) => p.active && p.room_number === room && p.floor === floor);
   const [adding, setAdding] = useState(false);
   return <>
-    <div className="room-actions"><button className="btn-primary" disabled={!ready} onClick={() => setAdding(true)}><Plus size={16} /> إضافة فريق للقاعة</button></div>
+    {manage && <div className="room-actions"><button className="btn-primary" disabled={!ready} onClick={() => setAdding(true)}><Plus size={16} /> إضافة فريق للقاعة</button></div>}
     {teams.length
-      ? teams.map((team) => <TeamCard key={team.id} team={team} mentors={mentors} progress={progress} ready={ready} />)
-      : <p className="organizer-empty">لا توجد فرق في هذه القاعة بعد. أضف أول فريق بالزر أعلاه.</p>}
-    <PersonDialog kind="participants" room={`${floor}-${room}`} open={adding} onOpenChange={setAdding} />
+      ? teams.map((team) => <TeamCard key={team.id} team={team} mentors={mentors} progress={progress} ready={ready} manage={manage} />)
+      : <p className="organizer-empty">لا توجد فرق في هذه القاعة بعد.{manage && " أضف أول فريق بالزر أعلاه."}</p>}
+    {manage && <PersonDialog kind="participants" room={`${floor}-${room}`} open={adding} onOpenChange={setAdding} />}
   </>;
 }

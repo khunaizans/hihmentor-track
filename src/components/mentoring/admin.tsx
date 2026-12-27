@@ -50,7 +50,7 @@ type People = {
   assignments: Assignment[];
   progress: TeamMentor[];
 };
-// Search, add, edit and delete: the same list on the admin pages and in the organizer tabs.
+// Search, add, edit and delete: admin pages only.
 export function PeopleManager({ kind, data: d }: { kind: PeopleKind; data: People }) {
   const qc = useQueryClient();
   const { q, setQ } = useFilters();

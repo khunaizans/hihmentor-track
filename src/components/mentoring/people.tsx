@@ -147,7 +147,7 @@ export function PersonDialog({ kind, person = null, room = "", open, onOpenChang
   );
 }
 
-// Edit and delete buttons shared by the admin lists and the room panels.
+// Edit and delete buttons shared by the admin lists and the admin room panels.
 export function PersonActions({ kind, person }: { kind: PeopleKind; person: Mentor | Participant }) {
   const qc = useQueryClient();
   const [editing, setEditing] = useState(false);

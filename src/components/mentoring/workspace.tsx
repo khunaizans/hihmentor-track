@@ -52,8 +52,6 @@ export function useFilters() {
         search: next,
         replace: true,
       });
-    } else if (location.pathname === "/organizer") {
-      void navigate({ to: "/organizer", search: { ...search, [key]: value }, replace: true });
     } else {
       const target = NAV.find((n) => n.to === location.pathname)?.to ?? "/";
       void navigate({ to: target, search: next, replace: true });
@@ -507,7 +505,7 @@ export function RoomView({ room, floor = "ground" }: { room: number; floor?: Flo
         الخريطة التفاعلية <ChevronLeft size={15} /> {roomLabel(room, floor)}
       </Link>
       <section className="panel organizer-room">
-        <RoomTeams room={room} floor={floor} participants={d.participants} mentors={d.mentors} progress={d.progress} />
+        <RoomTeams manage room={room} floor={floor} participants={d.participants} mentors={d.mentors} progress={d.progress} />
       </section>
     </Workspace>
   );

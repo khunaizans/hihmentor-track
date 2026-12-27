@@ -74,10 +74,9 @@ export function filterSearch(raw: Record<string, unknown>): {
   status?: string;
   date?: string;
   floor?: string;
-  view?: string;
 } {
-  const result: { q?: string; room?: string; status?: string; date?: string; floor?: string; view?: string } = {};
-  for (const key of ["q", "room", "status", "date", "floor", "view"] as const) {
+  const result: { q?: string; room?: string; status?: string; date?: string; floor?: string } = {};
+  for (const key of ["q", "room", "status", "date", "floor"] as const) {
     const value = raw[key];
     if (typeof value === "string" && value) result[key] = value;
   }

@@ -12,3 +12,4 @@
 - [x] Direct editing on /organizer and admin: no lock, add/edit/delete mentors and teams, live sync.
 - [x] Room 61 stays excluded (owner confirmed again).
 - [x] Replace every logo (sidebar brand, browser tab icon, any other mark) with the uploaded logo.
+- [x] Limit /organizer to the map, mentor-team states and team status; add/edit/delete and mentor selection stay on admin pages only; verify live sync both ways.
