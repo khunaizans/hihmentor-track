@@ -2,11 +2,11 @@ import type { ReactNode } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { GraduationCap } from "lucide-react";
 import { toast } from "sonner";
-import { saveAssignmentDone, saveTeamMentor } from "@/lib/organizer";
-import { MENTOR_STEP_LABELS } from "@/lib/mentoring";
-import { optimisticWrite, changeAssignment } from "@/lib/store";
+import { saveAssignmentDone, saveMentorAttendance, saveTeamMentor } from "@/lib/organizer";
+import { ATTENDANCE_LABELS, ATTENDANCE_STATUSES, MENTOR_STEP_LABELS, type AttendanceStatus } from "@/lib/mentoring";
+import { optimisticWrite, changeAssignment, changeAttendance } from "@/lib/store";
 import { type Assignment, type Mentor, type Participant, type TeamMentor } from "@/lib/operations";
-import { AttendanceBadge, EmptyState } from "./workspace";
+import { EmptyState } from "./workspace";
 
 export function MentorCards({
   mentors,
@@ -30,6 +30,11 @@ export function MentorCards({
         if (teamId) await saveTeamMentor(teamId, mentorId, { done });
       }),
     onError: (error) => toast.error(error.message),
+  });
+  const attendance = useMutation({
+    mutationFn: ({ id, status }: { id: string; status: AttendanceStatus }) =>
+      optimisticWrite(qc, changeAttendance(id, status), () => saveMentorAttendance(id, status)),
+    onError: (error) => toast.error(error instanceof Error ? error.message : "تعذر حفظ حالة الحضور؛ أُعيدت الحالة السابقة"),
   });
   const teamByCode = new Map(participants.filter((p) => p.active && p.team_number).map((p) => [p.team_number, p]));
   const byMentor = new Map<string, Assignment[]>();
@@ -56,6 +61,7 @@ export function MentorCards({
           return { t, team, isDone, state: isDone ? ("done" as const) : row?.started ? ("started" as const) : ("none" as const) };
         });
         const done = view.filter((v) => v.isDone).length;
+        const currentStatus = m.attendance_status === "present" || m.attendance_status === "on_the_way" ? m.attendance_status : "absent";
         return (
           <article key={m.id} className={`mentor-card ${m.active ? "" : "inactive"}`} aria-label={m.name}>
             <header>
@@ -71,7 +77,26 @@ export function MentorCards({
                 {done}/{teams.length}
               </span>
             </header>
-            <div className="mentor-attendance" aria-label="حالة الحضور"><span>حالة الحضور</span><AttendanceBadge status={m.attendance_status} /></div>
+            <div className="mentor-attendance">
+              <span>حالة الحضور</span>
+              <div className="attendance-options" role="group" aria-label={`حالة حضور ${m.name}`}>
+                {ATTENDANCE_STATUSES.map((status) => (
+                  <button
+                    key={status}
+                    type="button"
+                    className={`attendance-option attendance-${status}`}
+                    aria-pressed={currentStatus === status}
+                    disabled={attendance.isPending && attendance.variables?.id === m.id}
+                    onClick={() => {
+                      if (currentStatus !== status) attendance.mutate({ id: m.id, status });
+                    }}
+                  >
+                    <i aria-hidden="true" />
+                    {ATTENDANCE_LABELS[status]}
+                  </button>
+                ))}
+              </div>
+            </div>
             {teams.length ? (
               <ul>
                 {view.map(({ t, team, isDone, state }) => {

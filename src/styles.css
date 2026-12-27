@@ -769,8 +769,18 @@ h1 {
 .status.attendance-absent { background: var(--muted); color: var(--muted-foreground); }
 .status.attendance-on_the_way { background: var(--warning-soft); color: var(--warning); }
 .status.attendance-present { background: var(--success-soft); color: var(--success); }
-.mentor-attendance { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; font-size: 0.8rem; }
-.mentor-attendance .status { font-size: 0.8rem; }
+.mentor-attendance { display: grid; gap: 8px; font-size: 0.8rem; }
+.attendance-options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.attendance-option { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-width: 0; min-height: 40px; padding: 6px 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--card); color: var(--muted-foreground); font-family: inherit; font-size: 0.75rem; cursor: pointer; }
+.attendance-option i { width: 6px; height: 6px; flex-shrink: 0; border-radius: 50%; background: currentColor; }
+.attendance-option.attendance-on_the_way { color: var(--warning); }
+.attendance-option.attendance-present { color: var(--success); }
+.attendance-option[aria-pressed="true"] { font-weight: 600; }
+.attendance-option.attendance-absent[aria-pressed="true"] { background: var(--muted); color: var(--foreground); border-color: var(--muted-foreground); }
+.attendance-option.attendance-on_the_way[aria-pressed="true"] { background: var(--warning-soft); border-color: var(--warning); }
+.attendance-option.attendance-present[aria-pressed="true"] { background: var(--success-soft); border-color: var(--success); }
+.attendance-option:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.attendance-option:disabled { opacity: 0.65; cursor: wait; }
 .panel-bottom {
   padding: 12px 22px;
   border-top: 1px solid var(--border);
@@ -1244,6 +1254,9 @@ footer i {
     background: color-mix(in oklch, var(--primary) 3%, transparent);
   }
 }
+.map-status-dot { position: absolute; top: 2px; inset-inline-end: 2px; width: clamp(3px, 0.4vw, 5px); height: clamp(3px, 0.4vw, 5px); border-radius: 50%; background: var(--success); box-shadow: 0 0 0 1px var(--card); pointer-events: none; }
+.map-hotspot.busy .map-status-dot { background: var(--warning); }
+.map-hotspot.completed .map-status-dot { background: var(--info); }
 .map-hotspot:focus-visible,
 .map-hotspot:active {
   outline: 1px solid color-mix(in oklch, var(--primary) 55%, transparent);
@@ -1747,6 +1760,7 @@ footer i {
 @media (max-width: 760px) {
   .organizer-mentor { grid-template-columns: minmax(0, 1fr); }
   .organizer-block, .organizer-save { grid-column: 1 / -1; }
+  .attendance-option { min-height: 44px; padding-inline: 4px; font-size: 0.7rem; }
   .floor-switch { width: 100%; }
   .floor-switch a { flex: 1; justify-content: center; min-height: 44px; }
 }

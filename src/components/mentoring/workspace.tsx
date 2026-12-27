@@ -635,18 +635,26 @@ export function FloorPlanMap({
                 {FLOORS[floor].rooms.map((r) => {
                   const c = coords[r];
                   if (!c) return null;
-                  const mentors = all.filter((m) => m.active && m.room_number === r && m.floor === floor);
+                  const roomTeams = all.filter((team) => team.active && team.room_number === r && team.floor === floor);
+                  const status = roomTeams.some((team) => team.status === "busy")
+                    ? "busy"
+                    : roomTeams.length > 0 && roomTeams.every((team) => team.status === "completed")
+                      ? "completed"
+                      : "available";
                   const common = {
-                    className: "map-hotspot",
+                    className: `map-hotspot ${status}`,
                     style: { left: `${c[0]}%`, top: `${c[1]}%`, width: `${c[2]}%`, height: `${c[3]}%` },
-                    "aria-label": `${roomLabel(r, floor)}: ${mentors.length} فريق`,
-                    title: `${roomLabel(r, floor)} · ${mentors.length} فريق`,
+                    "aria-label": `${roomLabel(r, floor)}: ${roomTeams.length} فريق · ${STATUS_LABELS[status]}`,
+                    title: `${roomLabel(r, floor)} · ${roomTeams.length} فريق · ${STATUS_LABELS[status]}`,
                   };
+                  const dot = <span className="map-status-dot" aria-hidden="true" />;
                   return organizer ? (
                     <Link key={r} to="/organizer" search={{ room: String(r), ...floorSearch }} {...common}>
+                      {dot}
                     </Link>
                   ) : (
                     <Link key={r} to="/rooms/$room" params={{ room: String(r) }} search={floorSearch} {...common}>
+                      {dot}
                     </Link>
                   );
                 })}
