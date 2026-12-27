@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { mentorState } from "./mentoring";
+import { mentorState, attendanceSummary, type AttendanceStatus } from "./mentoring";
 import type { Mentor, Participant, Assignment, TeamMentor, Stats } from "./operations";
 
 export type LiveState = { mentors: Mentor[]; participants: Participant[]; progress: TeamMentor[]; assignments?: Assignment[]; stats?: Stats };
@@ -25,7 +25,7 @@ function render(qc: QueryClient, journal: Journal) {
     for (const change of journal.pending.values()) state = change(state);
     if (state.stats) {
       const mentors = state.mentors.filter((m) => m.active);
-      state = { ...state, stats: { ...state.stats, mentors: mentors.length, participants: state.participants.filter((p) => p.active).length,
+      state = { ...state, stats: { ...state.stats, attendance: attendanceSummary(mentors).counts, mentors: mentors.length, participants: state.participants.filter((p) => p.active).length,
         available: mentors.filter((m) => mentorState(m.id, state!.participants) === "available").length,
         busy: mentors.filter((m) => mentorState(m.id, state!.participants) === "busy").length,
         completed: mentors.filter((m) => mentorState(m.id, state!.participants) === "completed").length } };
@@ -75,6 +75,9 @@ export function changeAssignment(id: string, done: boolean, mentorId: string, te
 }
 export function changePerson(kind: "mentors" | "participants", person: Mentor | Participant): Change {
   return (s) => kind === "mentors" ? { ...s, mentors: [...s.mentors.filter((p) => p.id !== person.id), person as Mentor] } : { ...s, participants: [...s.participants.filter((p) => p.id !== person.id), person as Participant] };
+}
+export function changeAttendance(id: string, attendance_status: AttendanceStatus): Change {
+  return (s) => ({ ...s, mentors: s.mentors.map((m) => m.id === id ? { ...m, attendance_status } : m) });
 }
 
 // One doorbell channel per tab: the database rings it, with no row data, after every change.

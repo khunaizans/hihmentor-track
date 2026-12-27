@@ -1,5 +1,8 @@
 # Current tasks
-- [x] Remove standalone rooms navigation and route; preserve individual room panels.
-- [x] Verify desktop and mobile sidebar navigation.
-- [x] Add shared optimistic updates, rollback and automatic live synchronization.
-- [x] Verify synchronization, failure recovery and preserved view state.
+- [x] Replace floor-plan images and align all confirmed invisible room targets.
+- [x] Restrict active rooms in Cloud, API, selectors and statistics; preserve history.
+- [x] Rename mentors/participants labels and improve team-number search.
+- [x] Add mentor attendance storage, protected API and live dashboard distribution.
+- [x] Verify 39 tests and desktop/mobile views.
+- [x] Exclude unused first-floor room 61 from Cloud, selectors, seed and statistics; verified 14 ground + 7 first = 21.
+- [x] Attendance is display-only in the public interface; edits through Lovable, confirmed by owner.

@@ -1,7 +1,7 @@
 import { queryOptions } from "@tanstack/react-query";
 import type { Participant } from "./operations";
-import { validateMentors, type Floor, type Status } from "./mentoring";
-import { getOrganizerState, saveTeamFn, saveAssignmentDoneFn, saveTeamMentorFn, setActiveFn, savePersonFn } from "./state.functions";
+import { validateMentors, type AttendanceStatus, type Floor, type Status } from "./mentoring";
+import { getOrganizerState, saveTeamFn, saveAssignmentDoneFn, saveTeamMentorFn, setActiveFn, savePersonFn, saveAttendanceFn } from "./state.functions";
 
 export const organizerOptions = queryOptions({
   queryKey: ["organizer"],
@@ -43,6 +43,9 @@ export async function saveTeam(id: string, patch: { mentor_ids?: string[]; statu
 
 export async function saveAssignmentDone(id: string, done: boolean) {
   settle(await saveAssignmentDoneFn({ data: { id, done } }));
+}
+export async function saveMentorAttendance(id: string, attendance_status: AttendanceStatus) {
+  settle(await saveAttendanceFn({ data: { id, attendance_status } }));
 }
 
 // One mentor's progress with one team: whether they started and whether they finished.

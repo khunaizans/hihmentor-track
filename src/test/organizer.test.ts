@@ -5,13 +5,23 @@ const server = vi.hoisted(() => {
   return {
     getOrganizerState: vi.fn(), saveTeamFn: vi.fn(ok), saveAssignmentDoneFn: vi.fn(ok), saveTeamMentorFn: vi.fn(ok),
     setActiveFn: vi.fn(ok), savePersonFn: vi.fn(async () => ({ ok: true as const, id: "new" })),
+    saveAttendanceFn: vi.fn(ok),
   };
 });
 vi.mock("@/lib/state.functions", () => server);
-import { saveTeam, teamLabel, saveAssignmentDone, saveTeamMentor, setPersonActive, LOCKED } from "../lib/organizer";
+import { saveTeam, teamLabel, saveAssignmentDone, saveTeamMentor, setPersonActive, saveMentorAttendance, LOCKED } from "../lib/organizer";
 
 describe("team mentor selections", () => {
   beforeEach(() => vi.clearAllMocks());
+  it("sends attendance independently of mentoring status", async () => {
+    await saveMentorAttendance("m1", "on_the_way");
+    expect(server.saveAttendanceFn).toHaveBeenCalledWith({ data: { id: "m1", attendance_status: "on_the_way" } });
+    expect(server.saveTeamFn).not.toHaveBeenCalled();
+  });
+  it("refuses attendance edits when the edit session is locked", async () => {
+    server.saveAttendanceFn.mockResolvedValueOnce({ ok: false, reason: "locked" } as never);
+    await expect(saveMentorAttendance("m1", "present")).rejects.toThrow(LOCKED);
+  });
   it("saves the chosen mentors on the team, skipping empty fields", async () => {
     await saveTeam("team", { mentor_ids: ["m1", "", "m2"] });
     expect(server.saveTeamFn).toHaveBeenCalledWith({ data: { id: "team", mentor_ids: ["m1", "m2"] } });

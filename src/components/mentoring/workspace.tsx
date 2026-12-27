@@ -21,7 +21,7 @@ import {
 } from "lucide-react";
 import { useLiveSync } from "@/lib/store";
 import { operationsOptions, type Participant } from "@/lib/operations";
-import { FLOORS, ROOM_NUMBERS, asFloor, STATUS_LABELS, mentorState, mentorStep, MENTOR_STEP_LABELS, roomLabel, type Floor, type Status } from "@/lib/mentoring";
+import { ALL_ROOMS, ATTENDANCE_LABELS, ATTENDANCE_STATUSES, attendanceSummary, FLOORS, ROOM_NUMBERS, asFloor, STATUS_LABELS, mentorState, mentorStep, MENTOR_STEP_LABELS, roomLabel, type Floor, type Status } from "@/lib/mentoring";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import {
   Select,
@@ -33,13 +33,13 @@ import {
 import { RoomTeams } from "./teams";
 import { teamLabel } from "@/lib/organizer";
 import { TransformWrapper, TransformComponent } from "react-zoom-pan-pinch";
-import floorPlan from "@/assets/floor-plan.asset.json";
-import floorPlanFirst from "@/assets/floor-plan-first.asset.json";
+import floorPlan from "@/assets/floor-plan-ground-clean.asset.json";
+import floorPlanFirst from "@/assets/floor-plan-first-clean.asset.json";
 export const NAV = [
   { to: "/", label: "لوحة التحكم", icon: LayoutDashboard },
   { to: "/map", label: "الخريطة التفاعلية", icon: Map },
-  { to: "/mentors", label: "المرشدون", icon: GraduationCap },
-  { to: "/participants", label: "المشاركون", icon: Users },
+  { to: "/mentors", label: "المرشدين", icon: GraduationCap },
+  { to: "/participants", label: "المشاركين", icon: Users },
 ] as const;
 export function useFilters() {
   const search = useSearch({ strict: false });
@@ -85,6 +85,10 @@ export function StatusBadge({ status }: { status: Status }) {
       {STATUS_LABELS[status]}
     </span>
   );
+}
+export function AttendanceBadge({ status }: { status: string }) {
+  const value = status === "present" || status === "on_the_way" ? status : "absent";
+  return <span className={`status attendance-${value}`}><i />{ATTENDANCE_LABELS[value]}</span>;
 }
 export function FilterSelect({
   value,
@@ -237,6 +241,7 @@ export function Workspace({
 export function Dashboard() {
   const d = useOperations();
   const s = d.stats;
+  const attendance = attendanceSummary(d.mentors);
   return (
     <Workspace title="لوحة التحكم" description="نظرة شاملة على سير جلسات الإرشاد، لحظة بلحظة.">
       <div className="section-title">
@@ -249,7 +254,7 @@ export function Dashboard() {
         {[
           {
             label: "إجمالي القاعات",
-            value: 19,
+            value: s.rooms ?? ALL_ROOMS.length,
             icon: DoorOpen,
             tone: "purple",
             note: "قاعات مخصصة للإرشاد",
@@ -262,18 +267,18 @@ export function Dashboard() {
             note: "مرشدون في جميع القاعات",
           },
           {
-            label: "المرشدون المتاحون",
-            value: s.available,
+            label: "المرشدين الحاضرين",
+            value: attendance.counts.present,
             icon: Check,
             tone: "green",
-            note: "جاهزون لاستقبال المشاركين",
+            note: "وصلوا إلى موقع الهاكاثون",
           },
           {
-            label: "المرشدون مع المشاركين",
-            value: s.busy,
+            label: "المرشدين في الطريق",
+            value: attendance.counts.on_the_way,
             icon: Users,
             tone: "orange",
-            note: "جلسات إرشاد جارية",
+            note: "في الطريق إلى الهاكاثون",
           },
         ].map((x) => (
           <div className="stat-card" key={x.label}>
@@ -293,7 +298,7 @@ export function Dashboard() {
           <div className="panel-heading">
             <div>
               <h2>حالة المرشدين</h2>
-              <p>توزيع المرشدين حسب الحالة الحالية</p>
+              <p>توزيع المرشدين حسب حالة الحضور</p>
             </div>
             <ChartNoAxesCombined size={19} />
           </div>
@@ -301,8 +306,8 @@ export function Dashboard() {
             <div
               className="donut"
               style={{
-                background: s.mentors
-                  ? `conic-gradient(var(--success) 0 ${(s.available / s.mentors) * 100}%,var(--warning) ${(s.available / s.mentors) * 100}% ${((s.available + s.busy) / s.mentors) * 100}%,var(--info) 0 100%)`
+                background: attendance.total
+                  ? `conic-gradient(var(--success) 0 ${(attendance.counts.present / attendance.total) * 100}%,var(--warning) ${(attendance.counts.present / attendance.total) * 100}% ${((attendance.counts.present + attendance.counts.on_the_way) / attendance.total) * 100}%,var(--muted) 0 100%)`
                   : "var(--muted)",
               }}
             >
@@ -312,17 +317,17 @@ export function Dashboard() {
               </div>
             </div>
             <div className="legend">
-              {(["available", "busy", "completed"] as const).map((status) => (
+              {ATTENDANCE_STATUSES.map((status) => (
                 <div key={status}>
-                  <StatusBadge status={status} />
-                  <strong>{s[status]}</strong>
+                  <AttendanceBadge status={status} />
+                  <strong>{attendance.counts[status]}</strong>
                 </div>
               ))}
             </div>
           </div>
           <div className="panel-bottom">
-            <span>نسبة انشغال المرشدين</span>
-            <strong>{s.mentors ? Math.round((s.busy / s.mentors) * 100) : 0}%</strong>
+            <span>نسبة حضور المرشدين</span>
+            <strong>{attendance.percentage}%</strong>
           </div>
         </section>
       </div>
@@ -477,38 +482,32 @@ export function RoomView({ room, floor = "ground" }: { room: number; floor?: Flo
     </Workspace>
   );
 }
-// Room bounds measured on the unchanged 1920 × 1080 floor plan.
+// Transparent targets measured over original number labels in the uploaded 1366 × 768 plans.
 export const COORDS: Record<number, [number, number, number, number]> = {
-  7: [11.2738, 62.8906, 4.2460, 16.5365],
-  8: [15.6662, 62.8906, 4.3192, 16.5365],
-  13: [24.5974, 56.3802, 6.5154, 15.8854],
-  14: [31.2592, 56.3802, 8.0527, 15.8854],
-  34: [7.0278, 15.4948, 4.4656, 16.9271],
-  35: [11.6398, 15.4948, 4.6120, 16.9271],
-  37: [16.3982, 15.4948, 4.5388, 16.9271],
-  38: [21.0835, 15.4948, 5.1245, 16.9271],
-  40: [26.3543, 15.4948, 10.5417, 16.9271],
-  55: [56.8082, 56.3802, 3.7335, 15.8854],
-  67: [58.2723, 15.4948, 7.8331, 17.0573],
-  68: [66.2518, 15.4948, 8.2723, 17.0573],
-  69: [74.6706, 15.4948, 10.6149, 17.0573],
-  70: [85.4319, 15.4948, 7.5403, 17.0573],
-  74: [77.6720, 36.9792, 15.3001, 23.4375],
-  82: [83.3089, 64.4531, 9.6633, 14.9740],
-  83: [72.3280, 64.4531, 10.8346, 14.9740],
-  86: [64.4949, 56.3802, 3.6603, 15.8854],
-  87: [60.6881, 56.3802, 3.6603, 15.8854],
+  13: [26.0615, 61.7188, 3.5139, 5.2083],
+  14: [33.5286, 61.7188, 3.5139, 5.2083],
+  34: [7.3939, 21.3542, 3.5139, 5.2083],
+  35: [12.1523, 21.3542, 3.5139, 5.2083],
+  37: [16.9107, 21.3542, 3.5139, 5.2083],
+  38: [21.6691, 21.3542, 3.5139, 5.2083],
+  55: [56.8082, 61.8490, 3.5139, 5.2083],
+  67: [60.3953, 21.3542, 3.5139, 5.2083],
+  68: [68.2284, 21.3542, 3.5139, 5.2083],
+  70: [87.4817, 21.3542, 3.5139, 5.2083],
+  74: [83.6018, 46.2240, 3.5139, 5.2083],
+  82: [86.6032, 69.1406, 3.5139, 5.2083],
+  86: [64.5681, 61.8490, 3.5139, 5.2083],
+  87: [60.7613, 61.8490, 3.5139, 5.2083],
 };
-// First floor: only the plain numbered rooms, measured on its 1920 × 1080 plan.
-const COORDS_FIRST: Record<number, [number, number, number, number]> = {
-  59: [67.1875, 15.463, 12.2396, 17.1296],
-  63: [79.4271, 15.463, 13.6458, 17.1296],
-  75: [57.2917, 56.6667, 7.5, 15.9259],
-  74: [64.7917, 56.6667, 7.4479, 15.9259],
-  72: [72.2396, 64.0741, 5.2083, 15.2778],
-  71: [77.4479, 64.0741, 5.2083, 15.2778],
-  69: [82.6563, 64.0741, 5.2083, 15.2778],
-  61: [87.8646, 64.0741, 5.2083, 15.2778],
+// First floor: seven confirmed, active numbered rooms; room 61 is unused.
+export const COORDS_FIRST: Record<number, [number, number, number, number]> = {
+  59: [70.8638, 21.4844, 3.5139, 5.2083],
+  63: [84.4070, 21.4844, 3.5139, 5.2083],
+  75: [59.2972, 61.8490, 3.5139, 5.2083],
+  74: [66.6911, 61.9792, 3.5139, 5.2083],
+  72: [73.1332, 69.1406, 3.5139, 5.2083],
+  71: [78.2577, 69.1406, 3.5139, 5.2083],
+  69: [86.0908, 69.1406, 3.5139, 5.2083],
 };
 export function FloorPlanMap({
   teams: all,
@@ -567,8 +566,9 @@ export function FloorPlanMap({
                   src={floor === "first" ? floorPlanFirst.url : floorPlan.url}
                   alt={`مخطط قاعات هاكاثون الابتكار الصحي، ${FLOORS[floor].label}`}
                   fetchPriority="high"
-                  width={1920}
-                  height={1080}
+                  width={1366}
+                  height={768}
+                  style={floor === "first" ? { clipPath: "inset(0 0 18% 0)" } : undefined}
                 />
                 {FLOORS[floor].rooms.map((r) => {
                   const c = coords[r];

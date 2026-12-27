@@ -1,11 +1,14 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { editingState, unlockEditing, lockEditing, whenUnlocked } from "./access.server";
-import { readOperations, readOrganizer, writeTeam, writeAssignmentDone, writeTeamMentor, writeActive, writePerson } from "./state.server";
+import { readOperations, readOrganizer, writeTeam, writeAssignmentDone, writeTeamMentor, writeActive, writePerson, writeAttendance } from "./state.server";
 
 const id = z.string().uuid();
 const kind = z.enum(["mentors", "participants"]);
 const text = z.string().trim().max(200);
+export const saveAttendanceFn = createServerFn({ method: "POST" })
+  .inputValidator((d) => z.object({ id, attendance_status: z.enum(["absent", "on_the_way", "present"]) }).parse(d))
+  .handler(({ data }) => whenUnlocked(() => writeAttendance(data.id, data.attendance_status)));
 
 export const getOperationsState = createServerFn({ method: "GET" }).handler(() => readOperations());
 export const getOrganizerState = createServerFn({ method: "GET" }).handler(() => readOrganizer());

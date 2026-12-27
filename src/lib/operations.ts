@@ -1,12 +1,15 @@
 import { queryOptions } from "@tanstack/react-query";
 import { getOperationsState } from "./state.functions";
 import type { Tables } from "@/integrations/supabase/types";
+import type { AttendanceStatus } from "./mentoring";
 export type Mentor = Tables<"mentors">;
 export type Participant = Tables<"participants">;
 export type Assignment = Tables<"mentor_assignments">;
 export type TeamMentor = Tables<"team_mentors">;
 export type Session = Tables<"mentoring_sessions">;
 export type Stats = {
+  rooms: number;
+  attendance: Record<AttendanceStatus, number>;
   mentors: number;
   participants: number;
   available: number;
@@ -19,6 +22,8 @@ export type Stats = {
   durations: { label: string; total: number }[];
 };
 export const emptyStats: Stats = {
+  rooms: 0,
+  attendance: { absent: 0, on_the_way: 0, present: 0 },
   mentors: 0,
   participants: 0,
   available: 0,

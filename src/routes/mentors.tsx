@@ -4,7 +4,7 @@ import { operationsOptions, meta, filterSearch } from "@/lib/operations";
 export const Route = createFileRoute("/mentors")({
   validateSearch: filterSearch,
   loader: ({ context }) => context.queryClient.ensureQueryData(operationsOptions),
-  head: () => meta("المرشدون"),
+  head: () => meta("المرشدين"),
   component: () => <PeopleView kind="mentors" />,
   errorComponent: () => (
     <div className="route-error">تعذر تحميل البيانات. أعد تحميل الصفحة للمحاولة مجدداً.</div>

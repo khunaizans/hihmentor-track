@@ -13,7 +13,7 @@ import {
 import { optimisticWrite, changePerson, refreshState } from "@/lib/store";
 import { setPersonActive, savePersonRemote, LOCKED } from "@/lib/organizer";
 import { supabase } from "@/integrations/supabase/client";
-import { ALL_ROOMS, FLOORS, ROOM_NUMBERS, STATUS_LABELS, asFloor, parseRoomKey, validRoom, matchMentor, type Floor } from "@/lib/mentoring";
+import { ALL_ROOMS, FLOORS, ROOM_NUMBERS, STATUS_LABELS, asFloor, parseRoomKey, validRoom, matchMentor, matchParticipant, type Floor } from "@/lib/mentoring";
 import { MentorCards } from "./mentors";
 import {
   Workspace,
@@ -54,11 +54,11 @@ export function PeopleView({ kind }: { kind: "mentors" | "participants" }) {
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
   const [external, setExternal] = useState("");
-  const [room, setRoom] = useState("ground-7");
+  const [room, setRoom] = useState("");
   const [team, setTeam] = useState("");
   const [busy, setBusy] = useState(false);
   const mentor = kind === "mentors";
-  const title = mentor ? "المرشدون" : "المشاركون";
+  const title = mentor ? "المرشدين" : "المشاركين";
   const list = mentor
     ? d.mentors.filter((m) =>
         matchMentor(
@@ -67,7 +67,7 @@ export function PeopleView({ kind }: { kind: "mentors" | "participants" }) {
           q,
         ),
       )
-    : d.participants.filter((p) => p.name.includes(q));
+    : d.participants.filter((p) => matchParticipant(p, q));
   const actions = (p: Mentor | Participant) => (
                     <div className="row-actions">
                       <button
@@ -105,7 +105,7 @@ export function PeopleView({ kind }: { kind: "mentors" | "participants" }) {
       title={title}
       description={
         mentor
-          ? "المرشدون وأفرقتهم المعيّنة؛ علّم الفريق عند اكتمال متابعته."
+          ? "المرشدين وأفرقتهم المعيّنة؛ علّم الفريق عند اكتمال متابعته."
           : "إدارة المشاركين وبيانات فرقهم ومتابعة رحلتهم في الإرشاد."
       }
     >
@@ -114,7 +114,7 @@ export function PeopleView({ kind }: { kind: "mentors" | "participants" }) {
           <SearchField
             value={q}
             onChange={setQ}
-            placeholder={mentor ? "ابحث باسم المرشد أو رقم الفريق..." : "ابحث عن مشارك..."}
+            placeholder={mentor ? "ابحث باسم المرشد أو رقم الفريق..." : "ابحث برقم الفريق (مثل HIH-229) أو الاسم..."}
           />
           <button
             className="btn-primary"
@@ -727,7 +727,7 @@ async function savePerson(
     name: row.name, external_id: row.external_id, team_number: row.team_number,
     room_number: validRoom(row.room_number, floor) ? row.room_number : null, floor,
   };
-  const person = { active: true, status: "available", selected_participants: [], expertise: null,
+  const person = { active: true, attendance_status: "absent", status: "available", selected_participants: [], expertise: null,
     expertise_detail: null, updated_at: new Date().toISOString(), mentor_ids: [], first_mentor_id: null,
     team_number: null, floor, ...current, ...payload, id: personId } as Mentor | Participant;
   try {

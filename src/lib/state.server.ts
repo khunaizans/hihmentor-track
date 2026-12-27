@@ -1,6 +1,6 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import type { Tables } from "@/integrations/supabase/types";
-import { validateMentors, validRoom, type Floor, type Status } from "./mentoring";
+import { validateMentors, validRoom, type AttendanceStatus, type Floor, type Status } from "./mentoring";
 
 type Table = "mentors" | "participants" | "mentor_assignments" | "team_mentors";
 async function allRows<T extends Table>(table: T): Promise<Tables<T>[]> {
@@ -17,8 +17,13 @@ async function allRows<T extends Table>(table: T): Promise<Tables<T>[]> {
 
 // The pages are viewable without the edit code, so these reads are public by design.
 export async function readOrganizer() {
-  const [mentors, participants, progress] = await Promise.all([allRows("mentors"), allRows("participants"), allRows("team_mentors")]);
-  return { mentors, participants, progress };
+  const [mentors, participants, progress, rooms] = await Promise.all([allRows("mentors"), allRows("participants"), allRows("team_mentors"), supabaseAdmin.from("rooms").select("number,ground_active,first_active").or("ground_active.eq.true,first_active.eq.true").order("number")]);
+  if (rooms.error) throw new Error(`read rooms: ${rooms.error.message}`);
+  const activeRooms = (rooms.data ?? []).flatMap((r) => [
+    ...(r.ground_active ? [{ floor: "ground" as const, number: r.number }] : []),
+    ...(r.first_active ? [{ floor: "first" as const, number: r.number }] : []),
+  ]);
+  return { mentors, participants, progress, activeRooms };
 }
 export async function readOperations() {
   const [base, assignments, stats] = await Promise.all([readOrganizer(), allRows("mentor_assignments"), supabaseAdmin.rpc("dashboard_stats")]);
@@ -39,6 +44,9 @@ export async function writeTeam(id: string, patch: { mentor_ids?: string[]; stat
 }
 export async function writeAssignmentDone(id: string, value: boolean) {
   return done((await supabaseAdmin.from("mentor_assignments").update({ done: value }).eq("id", id)).error);
+}
+export async function writeAttendance(id: string, attendance_status: AttendanceStatus) {
+  return done((await supabaseAdmin.from("mentors").update({ attendance_status }).eq("id", id).select("id").single()).error);
 }
 export async function writeTeamMentor(participantId: string, mentorId: string, patch: { started?: boolean; done?: boolean }, teamCode?: string | null) {
   done((await supabaseAdmin.from("team_mentors").upsert({ participant_id: participantId, mentor_id: mentorId, ...patch }, { onConflict: "participant_id,mentor_id" })).error);

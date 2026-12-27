@@ -6,7 +6,7 @@ import { saveAssignmentDone, saveTeamMentor } from "@/lib/organizer";
 import { MENTOR_STEP_LABELS } from "@/lib/mentoring";
 import { optimisticWrite, changeAssignment } from "@/lib/store";
 import { type Assignment, type Mentor, type Participant, type TeamMentor } from "@/lib/operations";
-import { EmptyState } from "./workspace";
+import { AttendanceBadge, EmptyState } from "./workspace";
 
 export function MentorCards({
   mentors,
@@ -71,6 +71,7 @@ export function MentorCards({
                 {done}/{teams.length}
               </span>
             </header>
+            <div className="mentor-attendance" aria-label="حالة الحضور"><span>حالة الحضور</span><AttendanceBadge status={m.attendance_status} /></div>
             {teams.length ? (
               <ul>
                 {view.map(({ t, team, isDone, state }) => {

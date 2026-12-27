@@ -758,6 +758,11 @@ h1 {
   background: var(--info-soft);
   color: var(--info);
 }
+.status.attendance-absent { background: var(--muted); color: var(--muted-foreground); }
+.status.attendance-on_the_way { background: var(--warning-soft); color: var(--warning); }
+.status.attendance-present { background: var(--success-soft); color: var(--success); }
+.mentor-attendance { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; font-size: 0.8rem; }
+.mentor-attendance .status { font-size: 0.8rem; }
 .panel-bottom {
   padding: 12px 22px;
   border-top: 1px solid var(--border);

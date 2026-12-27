@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { validateMentors, mentorState, validRoom, matchMentor, mentorStep, parseRoomKey } from "../lib/mentoring";
+import { validateMentors, mentorState, validRoom, matchMentor, mentorStep, parseRoomKey, ROOM_NUMBERS, FLOORS, attendanceSummary, matchParticipant } from "../lib/mentoring";
 describe("mentoring operating rules", () => {
   it("allows zero to three different mentors per team", () => {
     for (const ids of [[], ["a"], ["a", "b"], ["a", "b", "c"]])
@@ -36,13 +36,32 @@ describe("mentoring operating rules", () => {
     expect(mentorStep("c", { id: "t" }, rows)).toBe("none");
     expect(mentorStep("a", { id: "other" }, rows)).toBe("none");
   });
-  it("treats rooms 69 and 74 as different rooms on each floor", () => {
+  it("keeps room 69 active only on the first floor and room 74 on both floors", () => {
     expect(validRoom(69, "first")).toBe(true);
     expect(validRoom(59, "first")).toBe(true);
     expect(validRoom(7, "first")).toBe(false);
     expect(validRoom(59)).toBe(false);
     expect(parseRoomKey("first-69")).toMatchObject({ floor: "first", number: 69 });
-    expect(parseRoomKey("ground-69")).toMatchObject({ floor: "ground", number: 69 });
+    expect(parseRoomKey("ground-69")).toBeNull();
+    expect(parseRoomKey("ground-74")).toMatchObject({ floor: "ground", number: 74 });
     expect(parseRoomKey("first-7")).toBeNull();
+  });
+  it("enables exactly the fourteen requested ground-floor rooms", () => {
+    expect(ROOM_NUMBERS).toEqual([13, 14, 34, 35, 37, 38, 55, 67, 68, 70, 74, 82, 86, 87]);
+    for (const number of [7, 8, 40, 69, 83]) expect(validRoom(number, "ground")).toBe(false);
+    expect(FLOORS.first.rooms).toEqual([59, 63, 69, 71, 72, 74, 75]);
+    expect(validRoom(61, "first")).toBe(false);
+  });
+  it("counts attendance independently and excludes inactive mentors", () => {
+    const rows = ["absent", "on_the_way", "present", "present"].map((attendance_status) => ({ active: true, attendance_status }));
+    expect(attendanceSummary([...rows, { active: false, attendance_status: "present" }])).toEqual({ counts: { absent: 1, on_the_way: 1, present: 2 }, total: 4, percentage: 50 });
+    expect(attendanceSummary([]).percentage).toBe(0);
+  });
+  it("matches HIH codes or bare numbers exactly while ignoring case and spaces", () => {
+    const team = { name: "فريق الصحة", team_number: "HIH-229" };
+    for (const q of ["HIH-229", "hih-229", " H I H - 2 2 9 ", "229", "الصحة"]) expect(matchParticipant(team, q)).toBe(true);
+    expect(matchParticipant(team, "22")).toBe(false);
+    expect(matchParticipant({ ...team, team_number: "HIH-10" }, "HIH-1")).toBe(false);
+    expect(matchParticipant({ ...team, team_number: "HIH-1" }, "1")).toBe(true);
   });
 });

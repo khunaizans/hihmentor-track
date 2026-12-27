@@ -1,5 +1,5 @@
 export const ROOM_NUMBERS = [
-  7, 8, 13, 14, 34, 35, 37, 38, 40, 55, 67, 68, 69, 70, 74, 82, 83, 86, 87,
+  13, 14, 34, 35, 37, 38, 55, 67, 68, 70, 74, 82, 86, 87,
 ];
 export type Status = "available" | "busy" | "completed";
 export const STATUS_LABELS: Record<Status, string> = {
@@ -45,7 +45,7 @@ export function matchMentor(
 export type Floor = "ground" | "first";
 export const FLOORS: Record<Floor, { label: string; short: string; rooms: number[] }> = {
   ground: { label: "الدور الأرضي", short: "الأرضي", rooms: ROOM_NUMBERS },
-  first: { label: "الدور الأول", short: "الأول", rooms: [59, 61, 63, 69, 71, 72, 74, 75] },
+  first: { label: "الدور الأول", short: "الأول", rooms: [59, 63, 69, 71, 72, 74, 75] },
 };
 export function asFloor(value: unknown): Floor {
   return value === "first" ? "first" : "ground";
@@ -61,6 +61,32 @@ export function parseRoomKey(key: string) {
 }
 export function roomLabel(room: number, floor: Floor) {
   return `القاعة ${room} · ${FLOORS[floor].label}`;
+}
+export const ATTENDANCE_STATUSES = ["absent", "on_the_way", "present"] as const;
+export type AttendanceStatus = (typeof ATTENDANCE_STATUSES)[number];
+export const ATTENDANCE_LABELS: Record<AttendanceStatus, string> = {
+  absent: "لم يحضر", on_the_way: "في الطريق", present: "حاضر",
+};
+export function attendanceSummary(mentors: { active: boolean; attendance_status: string }[]) {
+  const active = mentors.filter((m) => m.active);
+  const counts = { absent: 0, on_the_way: 0, present: 0 };
+  for (const m of active) {
+    if (m.attendance_status === "present") counts.present++;
+    else if (m.attendance_status === "on_the_way") counts.on_the_way++;
+    else counts.absent++;
+  }
+  return { counts, total: active.length, percentage: active.length ? Math.round(counts.present / active.length * 100) : 0 };
+}
+export function matchParticipant(person: { name: string; team_number: string | null; external_id?: string | null }, q: string) {
+  const normalize = (value: string) => value.toLowerCase().replace(/\s+/g, "");
+  const needle = normalize(q);
+  if (!needle) return true;
+  if (/^(?:hih-?)?\d+$/.test(needle)) {
+    const number = needle.replace(/^hih-?/, "");
+    return [person.team_number, person.external_id].some((code) => code != null && normalize(code).replace(/^hih-?/, "") === number);
+  }
+  if (/^hih-?/.test(needle)) return normalize(person.team_number ?? "").startsWith(needle);
+  return normalize(person.name).includes(needle);
 }
 // Progress of one chosen mentor with one team: three independent states.
 export type TeamMentorRow = {

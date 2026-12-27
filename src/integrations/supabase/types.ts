@@ -135,6 +135,7 @@ export type Database = {
       mentors: {
         Row: {
           active: boolean
+          attendance_status: string
           expertise: string | null
           expertise_detail: string | null
           external_id: string | null
@@ -148,6 +149,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           active?: boolean
+          attendance_status?: string
           expertise?: string | null
           expertise_detail?: string | null
           external_id?: string | null
@@ -160,6 +162,7 @@ export type Database = {
         }
         Update: {
           active?: boolean
+          attendance_status?: string
           expertise?: string | null
           expertise_detail?: string | null
           external_id?: string | null
@@ -237,17 +240,23 @@ export type Database = {
       }
       rooms: {
         Row: {
+          first_active: boolean
+          ground_active: boolean
           map_x: number
           map_y: number
           number: number
         }
         ComputedFields: never
         Insert: {
+          first_active?: boolean
+          ground_active?: boolean
           map_x: number
           map_y: number
           number: number
         }
         Update: {
+          first_active?: boolean
+          ground_active?: boolean
           map_x?: number
           map_y?: number
           number?: number
