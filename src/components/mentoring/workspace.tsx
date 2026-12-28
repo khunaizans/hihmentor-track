@@ -194,6 +194,7 @@ export function Workspace({
             {children}
             <footer>
               <span>منصة الإرشاد · هاكاثون الابتكار الصحي</span>
+              <span className="footer-credits">عمل وإشراف: ريان الحبردي، سليمان الخنيزان</span>
               <span>
                 <i /> معاً نحو ابتكار أكثر أثراً
               </span>
@@ -556,7 +557,7 @@ export function FloorPlanMap({
       className={`panel map-panel ${organizer ? "organizer-map" : ""}`}
       aria-label="الخريطة التفاعلية"
     >
-      {organizer && <div className="organizer-contact"><span>إذا واجهت مشكلة الرجاء التواصل مع ريان الحبردي</span><a href="tel:0562463233" dir="ltr">0562463233</a></div>}
+      {organizer && <div className="organizer-contact"><span>إذا واجهت مشكلة الرجاء التواصل مع ريان الحبردي <bdi>0562463233</bdi></span></div>}
       <TransformWrapper
         key={floor}
         minScale={1}

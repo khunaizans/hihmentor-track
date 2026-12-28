@@ -18,3 +18,4 @@
 - [x] Replace ground 74 with Open Hall in map, team selection, API and Cloud; preserve existing records.
 - [x] Add organizer-only contact and credits; verify mobile, desktop, room targets and live synchronization.
 - [x] Owner chose to move the ground-74 team to Open Hall, preserving mentors and statuses.
+- [x] Restore white sidebar, add centered plain footer credits, and simplify organizer map credits and contact number; verified desktop and 678/390px mobile layouts, both floors, and all 45 tests.
