@@ -225,6 +225,8 @@ input {
 }
 .app-shell {
   min-height: 100vh;
+  width: 100%;
+  min-width: 0;
   display: flex;
 }
 .sidebar {
@@ -372,6 +374,15 @@ nav {
 .main-column {
   margin-right: 244px;
   width: calc(100% - 244px);
+  min-width: 0;
+}
+.main-column > main {
+  width: 100%;
+  min-width: 0;
+  overflow-x: hidden;
+}
+.main-column > main > * {
+  min-width: 0;
 }
 .topbar {
   height: 76px;
@@ -654,17 +665,42 @@ h1 {
 }
 .dashboard-charts {
   display: grid;
+  width: 100%;
+  min-width: 0;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 18px;
   margin: 20px 0 18px;
 }
 .status-panel {
+  width: 100%;
   min-width: 0;
   display: flex;
   flex-direction: column;
+  background: var(--card);
+  border: 1px solid var(--brand-lavender);
+  border-radius: 16px;
 }
 .status-panel .donut-content {
   flex: 1;
+  width: 100%;
+  min-width: 0;
+}
+.status-panel .panel-heading,
+.status-panel .panel-bottom {
+  width: 100%;
+  min-width: 0;
+}
+.status-panel .panel-heading > div,
+.status-panel .legend,
+.status-panel .legend > div,
+.status-panel .panel-bottom > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.status-panel .panel-heading > svg,
+.status-panel .legend strong,
+.status-panel .panel-bottom strong {
+  flex-shrink: 0;
 }
 .panel {
   background: var(--card);
@@ -1811,6 +1847,10 @@ footer i {
   border-radius: 8px; background: var(--gradient-brand);
 }
 .panel, .stat-card, .room-card, .mentor-card { box-shadow: var(--shadow-card); }
+.dashboard-charts > .status-panel {
+  border-radius: 16px;
+  box-shadow: 0 3px 12px color-mix(in oklch, var(--brand-navy) 5%, transparent);
+}
 .map-tools { padding-bottom: 12px; border-bottom: 3px solid transparent; border-image: var(--gradient-brand) 1; }
 .btn-primary:hover { filter: brightness(1.1); }
 .organizer-contact {
