@@ -120,6 +120,20 @@
       "when": 1798379720130,
       "tag": "0016_soft_delete_people",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1798442542399,
+      "tag": "0017_room_locations_open_hall",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1798442654709,
+      "tag": "0018_close_room_locations_direct_access",
+      "breakpoints": true
     }
   ]
 }

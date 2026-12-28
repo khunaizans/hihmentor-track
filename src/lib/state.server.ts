@@ -1,6 +1,6 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import type { Tables } from "@/integrations/supabase/types";
-import { validateMentors, validRoom, type AttendanceStatus, type Floor, type Status } from "./mentoring";
+import { validateMentors, validRoom, parseRoomKey, type AttendanceStatus, type Floor, type Status } from "./mentoring";
 
 type Table = "mentors" | "participants" | "mentor_assignments" | "team_mentors";
 async function allRows<T extends Table>(table: T): Promise<Tables<T>[]> {
@@ -18,12 +18,9 @@ async function allRows<T extends Table>(table: T): Promise<Tables<T>[]> {
 
 // The pages are open to everyone who has the link, so these reads are public by design.
 export async function readOrganizer() {
-  const [mentors, teams, progress, assignments, rooms] = await Promise.all([allRows("mentors"), allRows("participants"), allRows("team_mentors"), allRows("mentor_assignments"), supabaseAdmin.from("rooms").select("number,ground_active,first_active").or("ground_active.eq.true,first_active.eq.true").order("number")]);
+  const [mentors, teams, progress, assignments, rooms] = await Promise.all([allRows("mentors"), allRows("participants"), allRows("team_mentors"), allRows("mentor_assignments"), supabaseAdmin.from("room_locations").select("key,floor,room_number,label").eq("active", true).order("key")]);
   if (rooms.error) throw new Error(`read rooms: ${rooms.error.message}`);
-  const activeRooms = (rooms.data ?? []).flatMap((r) => [
-    ...(r.ground_active ? [{ floor: "ground" as const, number: r.number }] : []),
-    ...(r.first_active ? [{ floor: "first" as const, number: r.number }] : []),
-  ]);
+  const activeRooms = (rooms.data ?? []).map((r) => ({ key: r.key, floor: r.floor, number: r.room_number, label: r.label }));
   // A deleted mentor stays on the stored team, so restoring the mentor restores the choice.
   const live = new Set(mentors.map((m) => m.id));
   const participants = teams.map((t) => ({ ...t, mentor_ids: t.mentor_ids.filter((id) => live.has(id)) }));
@@ -78,7 +75,7 @@ export async function writeActive(kind: "mentors" | "participants", id: string, 
 export async function writeDeleted(kind: "mentors" | "participants", id: string) {
   return done((await supabaseAdmin.from(kind).update({ active: false, deleted_at: new Date().toISOString() }).eq("id", id).select("id").single()).error);
 }
-export type PersonRow = { name: string; external_id: string | null; room_number: number | null; floor?: Floor; team_number: string | null };
+export type PersonRow = { name: string; external_id: string | null; room_number: number | null; room_key?: string | null; floor?: Floor; team_number: string | null };
 export async function writePerson(kind: "mentors" | "participants", id: string | null, row: PersonRow) {
   const name = row.name.trim();
   if (!name) return null;
@@ -90,8 +87,16 @@ export async function writePerson(kind: "mentors" | "participants", id: string |
   }
   const floor = row.floor ?? "ground";
   // A team still stored in a room that is no longer used keeps it until another room is chosen.
-  const keepsRoom = id !== null && row.room_number !== null && !validRoom(row.room_number, floor);
-  const place: { room_number?: number | null; floor?: Floor } = keepsRoom ? {} : { room_number: row.room_number && validRoom(row.room_number, floor) ? row.room_number : null, floor };
+  const chosen = row.room_key ? parseRoomKey(row.room_key) : null;
+  if (chosen && chosen.floor !== floor) return null;
+  if (row.room_key && !chosen && !(id && row.room_number !== null && !validRoom(row.room_number, floor))) return null;
+  const keepsRoom = id !== null && !chosen && row.room_number !== null && !validRoom(row.room_number, floor);
+  const number = chosen?.number ?? row.room_number;
+  const place: { room_number?: number | null; room_key?: string | null; floor?: Floor } = keepsRoom ? {} : {
+    room_number: number === "open-hall" ? null : number && validRoom(number, floor) ? number : null,
+    room_key: chosen?.key ?? (number !== null && validRoom(number, floor) ? `${floor}-${number}` : null),
+    floor: chosen?.floor ?? floor,
+  };
   const payload = { name, external_id: row.external_id, team_number: row.team_number, ...place };
   const result = id ? await supabaseAdmin.from("participants").update(payload).eq("id", id).select("id").single() : await supabaseAdmin.from("participants").insert(payload).select("id").single();
   done(result.error);

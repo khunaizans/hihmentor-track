@@ -4,7 +4,7 @@ import { changeTeam, changeProgress, changeAssignment, changeAttendance, removeP
 import { emptyStats, type Participant, type Assignment, type Mentor } from "../lib/operations";
 function fixture() {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const state: LiveState = { mentors: [], participants: [{ id: "t", name: "الفريق", status: "available", mentor_ids: ["m"], active: true, floor: "first", room_number: 69, team_number: "HIH-1", external_id: null, first_mentor_id: null, deleted_at: null } satisfies Participant], progress: [], assignments: [{ id: "a", mentor_id: "m", team_code: "HIH-1", done: false, slot: 1 } satisfies Assignment] };
+  const state: LiveState = { mentors: [], participants: [{ id: "t", name: "الفريق", status: "available", mentor_ids: ["m"], active: true, floor: "first", room_key: "first-69", room_number: 69, team_number: "HIH-1", external_id: null, first_mentor_id: null, deleted_at: null } satisfies Participant], progress: [], assignments: [{ id: "a", mentor_id: "m", team_code: "HIH-1", done: false, slot: 1 } satisfies Assignment] };
   qc.setQueryData(["operations"], state); qc.setQueryData(["organizer"], state);
   return qc;
 }

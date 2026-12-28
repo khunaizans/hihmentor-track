@@ -13,3 +13,8 @@
 - [x] Room 61 stays excluded (owner confirmed again).
 - [x] Replace every logo (sidebar brand, browser tab icon, any other mark) with the uploaded logo.
 - [x] Limit /organizer to the map, mentor-team states and team status; add/edit/delete and mentor selection stay on admin pages only; verify live sync both ways.
+
+- [x] Apply the supplied brand palette across the app.
+- [x] Replace ground 74 with Open Hall in map, team selection, API and Cloud; preserve existing records.
+- [x] Add organizer-only contact and credits; verify mobile, desktop, room targets and live synchronization.
+- [x] Owner chose to move the ground-74 team to Open Hall, preserving mentors and statuses.

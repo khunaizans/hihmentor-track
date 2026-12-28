@@ -20,7 +20,7 @@ import {
 } from "lucide-react";
 import { useLiveSync } from "@/lib/store";
 import { operationsOptions, type Participant } from "@/lib/operations";
-import { ALL_ROOMS, ATTENDANCE_LABELS, ATTENDANCE_STATUSES, attendanceSummary, mentorStatusSummary, FLOORS, ROOM_NUMBERS, asFloor, STATUS_LABELS, mentorState, mentorStep, MENTOR_STEP_LABELS, roomLabel, type Floor, type Status } from "@/lib/mentoring";
+import { ALL_ROOMS, ATTENDANCE_LABELS, ATTENDANCE_STATUSES, attendanceSummary, mentorStatusSummary, FLOORS, ROOM_NUMBERS, asFloor, STATUS_LABELS, mentorState, mentorStep, MENTOR_STEP_LABELS, roomLabel, parseRoomRef, teamRoom, type RoomRef, type Floor, type Status } from "@/lib/mentoring";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { FilterSelect } from "./filter-select";
 import { RoomTeams } from "./teams";
@@ -494,7 +494,7 @@ export function EmptyState({
     </div>
   );
 }
-export function RoomView({ room, floor = "ground" }: { room: number; floor?: Floor }) {
+export function RoomView({ room, floor = "ground" }: { room: RoomRef; floor?: Floor }) {
   const d = useOperations();
   return (
     <Workspace
@@ -513,7 +513,7 @@ export function RoomView({ room, floor = "ground" }: { room: number; floor?: Flo
 // Room boxes measured on the plan image itself (1920 × 1080): left, top, right, bottom.
 const PLAN = { width: 1920, height: 1080 };
 type RoomBox = [left: number, top: number, right: number, bottom: number];
-export const ROOM_BOXES: Record<Floor, Record<number, RoomBox>> = {
+export const ROOM_BOXES: Record<Floor, Record<string, RoomBox>> = {
   ground: {
     34: [134, 166, 222, 351],
     35: [222, 166, 312, 351],
@@ -522,7 +522,7 @@ export const ROOM_BOXES: Record<Floor, Record<number, RoomBox>> = {
     67: [1117, 165, 1267, 353],
     68: [1267, 165, 1418, 353],
     70: [1638, 165, 1788, 353],
-    74: [1488, 396, 1789, 657],
+    "open-hall": [134, 382, 417, 643],
     13: [471, 607, 598, 781],
     14: [598, 607, 757, 781],
     55: [1089, 607, 1162, 784],
@@ -556,6 +556,7 @@ export function FloorPlanMap({
       className={`panel map-panel ${organizer ? "organizer-map" : ""}`}
       aria-label="الخريطة التفاعلية"
     >
+      {organizer && <div className="organizer-contact"><span>إذا واجهت مشكلة الرجاء التواصل مع ريان الحبردي</span><a href="tel:0562463233" dir="ltr">0562463233</a></div>}
       <TransformWrapper
         key={floor}
         minScale={1}
@@ -605,7 +606,7 @@ export function FloorPlanMap({
                   const box = boxes[r];
                   if (!box) return null;
                   const [left, top, right, bottom] = box;
-                  const roomTeams = all.filter((team) => team.active && team.room_number === r && team.floor === floor);
+                  const roomTeams = all.filter((team) => team.active && teamRoom(team) === r && team.floor === floor);
                   const status = roomTeams.some((team) => team.status === "busy")
                     ? "busy"
                     : roomTeams.length > 0 && roomTeams.every((team) => team.status === "completed")
@@ -636,6 +637,7 @@ export function FloorPlanMap({
       </TransformWrapper>
       <div className="map-legend">
         <span>اضغط في أي مكان داخل مربع القاعة لعرض الفرق</span>
+        {organizer && <span className="organizer-credits">عمل وإشراف: ريان الحبردي، سليمان الخنيزان</span>}
         <span>{FLOORS[floor].rooms.length} قاعة إرشاد · {FLOORS[floor].label}</span>
       </div>
     </section>

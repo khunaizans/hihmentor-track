@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { validateMentors, mentorState, validRoom, matchMentor, mentorStep, parseRoomKey, ROOM_NUMBERS, FLOORS, attendanceSummary, mentorStatusSummary, matchParticipant } from "../lib/mentoring";
+import { validateMentors, mentorState, validRoom, matchMentor, mentorStep, parseRoomKey, ROOM_NUMBERS, ALL_ROOMS, teamRoom, FLOORS, attendanceSummary, mentorStatusSummary, matchParticipant } from "../lib/mentoring";
 describe("mentoring operating rules", () => {
   it("allows zero to three different mentors per team", () => {
     for (const ids of [[], ["a"], ["a", "b"], ["a", "b", "c"]])
@@ -36,19 +36,26 @@ describe("mentoring operating rules", () => {
     expect(mentorStep("c", { id: "t" }, rows)).toBe("none");
     expect(mentorStep("a", { id: "other" }, rows)).toBe("none");
   });
-  it("keeps room 69 active only on the first floor and room 74 on both floors", () => {
+  it("keeps room 69 active only on the first floor and room 74 only on the first floor", () => {
     expect(validRoom(69, "first")).toBe(true);
     expect(validRoom(59, "first")).toBe(true);
     expect(validRoom(7, "first")).toBe(false);
     expect(validRoom(59)).toBe(false);
     expect(parseRoomKey("first-69")).toMatchObject({ floor: "first", number: 69 });
     expect(parseRoomKey("ground-69")).toBeNull();
-    expect(parseRoomKey("ground-74")).toMatchObject({ floor: "ground", number: 74 });
+    expect(parseRoomKey("ground-74")).toBeNull();
+    expect(validRoom(74, "first")).toBe(true);
     expect(parseRoomKey("first-7")).toBeNull();
   });
-  it("enables exactly the fourteen requested ground-floor rooms", () => {
-    expect(ROOM_NUMBERS).toEqual([13, 14, 34, 35, 37, 38, 55, 67, 68, 70, 74, 82, 86, 87]);
-    for (const number of [7, 8, 40, 69, 83]) expect(validRoom(number, "ground")).toBe(false);
+  it("enables thirteen numbered ground-floor rooms plus Open Hall", () => {
+    expect(ROOM_NUMBERS).toEqual([13, 14, 34, 35, 37, 38, 55, 67, 68, 70, 82, 86, 87]);
+    for (const number of [7, 8, 40, 69, 74, 83]) expect(validRoom(number, "ground")).toBe(false);
+    expect(FLOORS.ground.rooms).toHaveLength(14);
+    expect(ALL_ROOMS).toHaveLength(21);
+    expect(parseRoomKey("ground-open-hall")).toMatchObject({ number: "open-hall", floor: "ground" });
+    expect(validRoom("open-hall", "ground")).toBe(true);
+    expect(validRoom("open-hall", "first")).toBe(false);
+    expect(teamRoom({ room_key: "ground-open-hall", room_number: null })).toBe("open-hall");
     expect(FLOORS.first.rooms).toEqual([59, 63, 69, 71, 72, 74, 75]);
     expect(validRoom(61, "first")).toBe(false);
   });

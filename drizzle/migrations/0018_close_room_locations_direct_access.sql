@@ -1,0 +1,1 @@
+REVOKE ALL ON public.room_locations FROM anon, authenticated; GRANT ALL ON public.room_locations TO service_role;

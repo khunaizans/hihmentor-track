@@ -49,6 +49,14 @@ describe("room panel rights", () => {
     fireEvent.click(status);
     await waitFor(() => expect(mocks.saveTeam).toHaveBeenCalledWith("t1", { status: "busy" }));
   });
+  it("shows a team assigned to Open Hall and lets the organizer save its status", async () => {
+    render(<QueryClientProvider client={new QueryClient()}><RoomTeams room="open-hall" participants={[{ ...teams[0]!, room_number: null, room_key: "ground-open-hall" }]} mentors={mentors} progress={[]} /></QueryClientProvider>);
+    expect(screen.getByRole("article", { name: "الفريق فريق اختبار" })).toBeInTheDocument();
+    const status = screen.getByRole("button", { name: "مع مرشد" });
+    await waitFor(() => expect(status).toBeEnabled());
+    fireEvent.click(status);
+    await waitFor(() => expect(mocks.saveTeam).toHaveBeenCalledWith("t1", { status: "busy" }));
+  });
   it("keeps every management control on the admin room page", () => {
     show(true);
     expect(screen.getAllByRole("combobox")).toHaveLength(3);

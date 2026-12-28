@@ -11,7 +11,7 @@ import {
 import { optimisticWrite, changePerson, refreshState } from "@/lib/store";
 import { setPersonActive } from "@/lib/organizer";
 import { supabase } from "@/integrations/supabase/client";
-import { FLOORS, ROOM_NUMBERS, asFloor, validRoom, matchMentor, matchParticipant, type Floor } from "@/lib/mentoring";
+import { FLOORS, ROOM_NUMBERS, asFloor, validRoom, matchMentor, matchParticipant, roomLabel, teamRoom, type Floor } from "@/lib/mentoring";
 import { MentorCards } from "./mentors";
 import { FilterSelect } from "./filter-select";
 import { PersonActions, PersonDialog, savePerson, type PeopleKind } from "./people";
@@ -114,7 +114,7 @@ export function PeopleManager({ kind, data: d }: { kind: PeopleKind; data: Peopl
                   </td>
                   <td>{p.external_id ?? p.id.slice(0, 8)}</td>
                   <td>{p.team_number ?? "—"}</td>
-                  <td>{p.room_number ? `${p.room_number} · ${FLOORS[asFloor(p.floor)].short}` : "—"}</td>
+                  <td>{teamRoom(p) !== null ? roomLabel(teamRoom(p)!, asFloor(p.floor)) : "—"}</td>
                   <td>{p.active ? "نشط" : "غير نشط"}</td>
                   <td>{actions(p)}</td>
                 </tr>

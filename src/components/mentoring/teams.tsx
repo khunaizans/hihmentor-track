@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Check, ChevronsUpDown, Plus } from "lucide-react";
-import { DUPLICATE_MENTOR, TEAM_STATUS_LABELS, mentorStep, type Floor, type Status } from "@/lib/mentoring";
+import { DUPLICATE_MENTOR, TEAM_STATUS_LABELS, mentorStep, teamRoom, type RoomRef, type Floor, type Status } from "@/lib/mentoring";
 import { saveTeam, saveTeamMentor, teamLabel } from "@/lib/organizer";
 import { optimisticWrite, changeTeam, changeProgress } from "@/lib/store";
 import type { Mentor, Participant, TeamMentor } from "@/lib/operations";
@@ -94,10 +94,10 @@ function TeamCard({ team, mentors, progress, ready, manage }: { team: Participan
 }
 
 // `manage` adds team add/edit/delete and mentor selection: admin pages only, never the organizer page.
-export function RoomTeams({ room, floor = "ground", participants, mentors, progress, manage = false }: { manage?: boolean; room: number; floor?: Floor; participants: Participant[]; mentors: Mentor[]; progress: TeamMentor[] }) {
+export function RoomTeams({ room, floor = "ground", participants, mentors, progress, manage = false }: { manage?: boolean; room: RoomRef; floor?: Floor; participants: Participant[]; mentors: Mentor[]; progress: TeamMentor[] }) {
   const [ready, setReady] = useState(false);
   useEffect(() => setReady(true), []);
-  const teams = participants.filter((p) => p.active && p.room_number === room && p.floor === floor);
+  const teams = participants.filter((p) => p.active && teamRoom(p) === room && p.floor === floor);
   const [adding, setAdding] = useState(false);
   return <>
     {manage && <div className="room-actions"><button className="btn-primary" disabled={!ready} onClick={() => setAdding(true)}><Plus size={16} /> إضافة فريق للقاعة</button></div>}

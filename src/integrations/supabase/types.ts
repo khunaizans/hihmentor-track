@@ -196,6 +196,7 @@ export type Database = {
           id: string
           mentor_ids: string[]
           name: string
+          room_key: string | null
           room_number: number | null
           status: Database["public"]["Enums"]["mentor_status"]
           team_number: string | null
@@ -210,6 +211,7 @@ export type Database = {
           id?: string
           mentor_ids?: string[]
           name: string
+          room_key?: string | null
           room_number?: number | null
           status?: Database["public"]["Enums"]["mentor_status"]
           team_number?: string | null
@@ -223,6 +225,7 @@ export type Database = {
           id?: string
           mentor_ids?: string[]
           name?: string
+          room_key?: string | null
           room_number?: number | null
           status?: Database["public"]["Enums"]["mentor_status"]
           team_number?: string | null
@@ -243,6 +246,31 @@ export type Database = {
             referencedColumns: ["number"]
           },
         ]
+      }
+      room_locations: {
+        Row: {
+          active: boolean
+          floor: string
+          key: string
+          label: string
+          room_number: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean
+          floor: string
+          key: string
+          label: string
+          room_number?: number | null
+        }
+        Update: {
+          active?: boolean
+          floor?: string
+          key?: string
+          label?: string
+          room_number?: number | null
+        }
+        Relationships: []
       }
       rooms: {
         Row: {

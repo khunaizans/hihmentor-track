@@ -28,6 +28,15 @@ describe("direct editing", () => {
     await writePerson("participants", "t", { name: "اسم", external_id: null, room_number: 7, floor: "ground", team_number: "HIH-229" });
     expect(update).toHaveBeenCalledWith({ name: "اسم", external_id: null, team_number: "HIH-229" });
   });
+  it("saves Open Hall using its distinct key with no fabricated room number", async () => {
+    const { update } = updates();
+    await writePerson("participants", "t", { name: "اسم", external_id: null, room_number: null, room_key: "ground-open-hall", floor: "ground", team_number: "HIH-1" });
+    expect(update).toHaveBeenCalledWith({ name: "اسم", external_id: null, team_number: "HIH-1", room_number: null, room_key: "ground-open-hall", floor: "ground" });
+  });
+  it("refuses a ground Open Hall key on the first floor", async () => {
+    expect(await writePerson("participants", "t", { name: "اسم", external_id: null, room_number: null, room_key: "ground-open-hall", floor: "first", team_number: null })).toBeNull();
+    expect(h.from).not.toHaveBeenCalled();
+  });
   it("refuses the same mentor twice for one team on the server too", async () => {
     expect(await writeTeam("team", { mentor_ids: ["m1", "m1"] })).toBeNull();
     expect(h.from).not.toHaveBeenCalled();

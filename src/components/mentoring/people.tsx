@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import { Pencil, Trash2 } from "lucide-react";
 import { optimisticWrite, changePerson, removePerson, refreshState, type LiveState } from "@/lib/store";
 import { deletePerson, savePersonRemote } from "@/lib/organizer";
-import { ALL_ROOMS, FLOORS, asFloor, parseRoomKey, roomLabel, validRoom, type Floor } from "@/lib/mentoring";
+import { ALL_ROOMS, FLOORS, asFloor, parseRoomKey, roomLabel, validRoom, teamRoom, type Floor } from "@/lib/mentoring";
 import type { Mentor, Participant } from "@/lib/operations";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import {
@@ -23,6 +23,7 @@ type PersonInput = {
   name: string;
   external_id: string | null;
   room_number: number | null;
+  room_key?: string | null;
   floor?: Floor;
   team_number: string | null;
 };
@@ -32,12 +33,12 @@ export async function savePerson(kind: PeopleKind, row: PersonInput, id: string 
   const state = qc.getQueryData<LiveState>(["operations"]) ?? qc.getQueryData<LiveState>(["organizer"]);
   const current = state?.[kind].find((p) => p.id === personId);
   const floor = row.floor ?? "ground";
-  const room = row.room_number;
+  const room = row.room_key === "ground-open-hall" ? "open-hall" : row.room_number;
   const place = room !== null && validRoom(room, kind === "mentors" ? "ground" : floor)
-    ? { room_number: room, floor }
+    ? { room_number: room === "open-hall" ? null : room, room_key: `${floor}-${room}`, floor }
     : room !== null && current
       ? {}
-      : { room_number: null, floor };
+      : { room_number: null, room_key: null, floor };
   const person = {
     active: true, attendance_status: "absent", status: "available", selected_participants: [], expertise: null,
     expertise_detail: null, updated_at: new Date().toISOString(), mentor_ids: [], first_mentor_id: null,
@@ -60,7 +61,7 @@ function PersonForm({ kind, person, room, onDone }: {
 }) {
   const qc = useQueryClient();
   const team = person && "team_number" in person ? person : null;
-  const storedRoom = team?.room_number ? `${asFloor(team.floor)}-${team.room_number}` : room;
+  const storedRoom = team && teamRoom(team) !== null ? `${asFloor(team.floor)}-${teamRoom(team)}` : room;
   const [name, setName] = useState(person?.name ?? "");
   const [external, setExternal] = useState(person?.external_id ?? "");
   const [teamNumber, setTeamNumber] = useState(team?.team_number ?? "");
@@ -75,13 +76,15 @@ function PersonForm({ kind, person, room, onDone }: {
       onSubmit={async (e) => {
         e.preventDefault();
         setBusy(true);
+        const chosen = parseRoomKey(place);
         const [floor, number] = place.split("-");
         const { error } = await savePerson(
           kind,
           {
             name: name.trim(),
             external_id: external.trim() || null,
-            room_number: kind === "mentors" ? (person?.room_number ?? null) : number ? Number(number) : null,
+            room_number: kind === "mentors" ? (person?.room_number ?? null) : chosen?.number === "open-hall" ? null : number ? Number(number) : null,
+            ...(kind === "participants" ? { room_key: chosen?.key ?? null } : {}),
             floor: asFloor(floor),
             team_number: teamNumber.trim() || null,
           },
@@ -119,7 +122,7 @@ function PersonForm({ kind, person, room, onDone }: {
             options={[
               { value: "all", label: "بدون قاعة" },
               ...unused,
-              ...ALL_ROOMS.map((r) => ({ value: r.key, label: `القاعة ${r.number} · ${FLOORS[r.floor].label}` })),
+              ...ALL_ROOMS.map((r) => ({ value: r.key, label: roomLabel(r.number, r.floor) })),
             ]}
           />
         </>

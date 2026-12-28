@@ -65,7 +65,7 @@ export async function deletePerson(kind: "mentors" | "participants", id: string)
 export async function savePersonRemote(
   kind: "mentors" | "participants",
   id: string | null,
-  row: { name: string; external_id: string | null; room_number: number | null; floor?: Floor; team_number: string | null },
+  row: { name: string; external_id: string | null; room_number: number | null; room_key?: string | null; floor?: Floor; team_number: string | null },
 ) {
   const result = settle(await savePersonFn({ data: { kind, id, ...row } }));
   return (result as { id: string }).id;

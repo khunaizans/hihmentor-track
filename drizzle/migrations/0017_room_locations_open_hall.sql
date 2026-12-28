@@ -1,0 +1,14 @@
+CREATE TABLE public.room_locations (key text PRIMARY KEY, floor text NOT NULL CHECK (floor IN ('ground','first')), room_number integer, label text NOT NULL, active boolean NOT NULL DEFAULT true);
+GRANT ALL ON public.room_locations TO service_role;
+ALTER TABLE public.room_locations ENABLE ROW LEVEL SECURITY;
+INSERT INTO public.room_locations (key,floor,room_number,label,active) SELECT 'ground-'||number,'ground',number,'القاعة '||number,ground_active AND number<>74 FROM public.rooms UNION ALL SELECT 'first-'||number,'first',number,'القاعة '||number,first_active FROM public.rooms;
+INSERT INTO public.room_locations (key,floor,room_number,label,active) VALUES ('ground-open-hall','ground',NULL,'القاعة المفتوحة - Open Hall',true);
+ALTER TABLE public.participants ADD COLUMN room_key text;
+UPDATE public.participants SET room_key=floor||'-'||room_number WHERE room_number IS NOT NULL;
+CREATE INDEX participants_room_key_idx ON public.participants(room_key);
+COMMENT ON COLUMN public.participants.room_number IS 'Legacy numeric room reference retained for compatibility and historical records; room_key also supports named rooms.';
+COMMENT ON TABLE public.rooms IS 'DEPRECATED: active room catalog replaced by room_locations; retained for historical numeric references.';
+CREATE OR REPLACE FUNCTION public.dashboard_stats() RETURNS jsonb LANGUAGE sql STABLE SET search_path TO public AS $function$
+WITH ms AS (SELECT m.attendance_status, CASE WHEN EXISTS (SELECT 1 FROM participants p WHERE p.active AND p.deleted_at IS NULL AND p.status='busy' AND m.id=ANY(p.mentor_ids)) THEN 'busy' WHEN EXISTS (SELECT 1 FROM participants p WHERE p.active AND p.deleted_at IS NULL AND p.status='completed' AND m.id=ANY(p.mentor_ids)) THEN 'completed' ELSE 'available' END st FROM mentors m WHERE m.active AND m.deleted_at IS NULL)
+SELECT jsonb_build_object('mentors',(SELECT count(*) FROM ms),'rooms',(SELECT count(*) FROM room_locations WHERE active),'attendance',(SELECT jsonb_build_object('absent',count(*) FILTER (WHERE attendance_status='absent'),'on_the_way',count(*) FILTER (WHERE attendance_status='on_the_way'),'present',count(*) FILTER (WHERE attendance_status='present')) FROM ms),'participants',(SELECT count(*) FROM participants WHERE active AND deleted_at IS NULL),'available',(SELECT count(*) FROM ms WHERE st='available'),'busy',(SELECT count(*) FROM ms WHERE st='busy'),'completed',(SELECT count(*) FROM ms WHERE st='completed'),'sessions',(SELECT count(*) FROM mentoring_sessions),'mentored',(SELECT count(*) FROM participants WHERE active AND deleted_at IS NULL AND status='completed'),'average',0,'per_room','[]'::jsonb,'durations','[]'::jsonb)
+$function$;

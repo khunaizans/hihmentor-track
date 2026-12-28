@@ -1,5 +1,5 @@
 export const ROOM_NUMBERS = [
-  13, 14, 34, 35, 37, 38, 55, 67, 68, 70, 74, 82, 86, 87,
+  13, 14, 34, 35, 37, 38, 55, 67, 68, 70, 82, 86, 87,
 ];
 export type Status = "available" | "busy" | "completed";
 export const STATUS_LABELS: Record<Status, string> = {
@@ -54,16 +54,17 @@ export function matchMentor(
     v.toLowerCase().includes(needle),
   );
 }
-// Rooms 69 and 74 exist on both floors, so a room is always a floor plus a number.
+// Room numbers can repeat across floors; named rooms use a distinct floor-qualified key.
 export type Floor = "ground" | "first";
-export const FLOORS: Record<Floor, { label: string; short: string; rooms: number[] }> = {
-  ground: { label: "الدور الأرضي", short: "الأرضي", rooms: ROOM_NUMBERS },
+export type RoomRef = number | "open-hall";
+export const FLOORS: Record<Floor, { label: string; short: string; rooms: RoomRef[] }> = {
+  ground: { label: "الدور الأرضي", short: "الأرضي", rooms: [...ROOM_NUMBERS, "open-hall"] },
   first: { label: "الدور الأول", short: "الأول", rooms: [59, 63, 69, 71, 72, 74, 75] },
 };
 export function asFloor(value: unknown): Floor {
   return value === "first" ? "first" : "ground";
 }
-export function validRoom(value: number, floor: Floor = "ground") {
+export function validRoom(value: RoomRef, floor: Floor = "ground") {
   return FLOORS[floor].rooms.includes(value);
 }
 export const ALL_ROOMS = (["ground", "first"] as const).flatMap((floor) =>
@@ -72,8 +73,14 @@ export const ALL_ROOMS = (["ground", "first"] as const).flatMap((floor) =>
 export function parseRoomKey(key: string) {
   return ALL_ROOMS.find((r) => r.key === key) ?? null;
 }
-export function roomLabel(room: number, floor: Floor) {
-  return `القاعة ${room} · ${FLOORS[floor].label}`;
+export function roomLabel(room: RoomRef, floor: Floor) {
+  return `${room === "open-hall" ? "القاعة المفتوحة - Open Hall" : `القاعة ${room}`} · ${FLOORS[floor].label}`;
+}
+export function parseRoomRef(value: unknown): RoomRef {
+  return value === "open-hall" ? "open-hall" : Number(value);
+}
+export function teamRoom(team: { room_number: number | null; room_key?: string | null }): RoomRef | null {
+  return team.room_key === "ground-open-hall" ? "open-hall" : team.room_number;
 }
 export const ATTENDANCE_STATUSES = ["absent", "on_the_way", "present"] as const;
 export type AttendanceStatus = (typeof ATTENDANCE_STATUSES)[number];
